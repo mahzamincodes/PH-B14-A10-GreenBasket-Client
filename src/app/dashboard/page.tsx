@@ -1,0 +1,1113 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { useSession } from "@/lib/auth-client";
+import { toast } from "sonner";
+import { motion } from "motion/react";
+import {
+    Package,
+    Clock3,
+    CheckCircle2,
+    XCircle,
+    ShoppingBag,
+    UserRound,
+    Mail,
+    ArrowUpRight,
+    ChartNoAxesColumnIncreasing,
+    ShieldCheck,
+    Users,
+} from "lucide-react";
+
+interface Order {
+    _id: string;
+    orderNumber: string;
+    status: "PENDING" | "PROCESSING" | "DELIVERED" | "CANCELLED";
+    totalAmount: number;
+    createdAt: string;
+}
+
+interface DashboardData {
+    stats: {
+        totalOrders: number;
+        pendingOrders: number;
+        completedOrders: number;
+        cancelledOrders: number;
+    };
+    recentOrders: Order[];
+}
+
+interface AdminDashboardData {
+    stats: {
+        totalCustomers: number;
+        totalStoreManagers: number;
+        totalStores: number;
+        totalProducts: number;
+        totalOrders: number;
+        pendingOrders: number;
+        deliveredOrders: number;
+        totalRevenue: number | null;
+    };
+}
+
+interface StoreManager {
+    id: string;
+    name: string;
+    email: string;
+    image: string | null;
+    isActive: boolean;
+    createdAt: string;
+}
+
+const fadeUp = {
+    initial: { opacity: 0, y: 20 },
+    whileInView: { opacity: 1, y: 0 },
+    viewport: { once: true, amount: 0.15 },
+    transition: { duration: 0.45 },
+};
+
+export default function DashboardPage() {
+    const router = useRouter();
+    const { data: session, isPending } = useSession();
+
+    const [dashboardData, setDashboardData] =
+        useState<DashboardData | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState("");
+
+    const [adminData, setAdminData] =
+        useState<AdminDashboardData | null>(null);
+    const [adminLoading, setAdminLoading] = useState(false);
+    const [adminError, setAdminError] = useState("");
+
+    const [storeManagers, setStoreManagers] = useState<StoreManager[]>([]);
+    const [managerLoading, setManagerLoading] = useState(false);
+    const [managerError, setManagerError] = useState("");
+    const [updatingManager, setUpdatingManager] = useState<string | null>(
+        null
+    );
+
+    // Authentication and login notification
+    useEffect(() => {
+        if (isPending) return;
+
+        if (!session) {
+            router.replace("/login?callbackUrl=/dashboard");
+            return;
+        }
+
+        const loginSuccess = sessionStorage.getItem(
+            "greenbasket-login-success"
+        );
+
+        if (loginSuccess) {
+            sessionStorage.removeItem("greenbasket-login-success");
+            toast.success("Login successful!");
+        }
+    }, [session, isPending, router]);
+
+    // Customer Dashboard API
+    useEffect(() => {
+        if (!session || session.user.accountRole !== "USER") return;
+
+        const controller = new AbortController();
+
+        const fetchDashboard = async () => {
+            try {
+                setIsLoading(true);
+                setError("");
+
+                const response = await fetch(
+                    `${process.env.NEXT_PUBLIC_API_URL}/api/orders/customer/dashboard`,
+                    {
+                        method: "GET",
+                        credentials: "include",
+                        signal: controller.signal,
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(
+                        result.message || "Failed to load dashboard"
+                    );
+                }
+
+                setDashboardData(result.data);
+            } catch (err) {
+                if (err instanceof Error && err.name === "AbortError") {
+                    return;
+                }
+
+                setError(
+                    err instanceof Error
+                        ? err.message
+                        : "Something went wrong"
+                );
+            } finally {
+                if (!controller.signal.aborted) {
+                    setIsLoading(false);
+                }
+            }
+        };
+
+        fetchDashboard();
+
+        return () => controller.abort();
+    }, [session]);
+
+    // Admin Dashboard Overview API
+    useEffect(() => {
+        if (!session || session.user.accountRole !== "ADMIN") return;
+
+        const controller = new AbortController();
+
+        const fetchAdminDashboard = async () => {
+            try {
+                setAdminLoading(true);
+                setAdminError("");
+
+                const response = await fetch(
+                    `${process.env.NEXT_PUBLIC_API_URL}/api/admin/overview`,
+                    {
+                        method: "GET",
+                        credentials: "include",
+                        signal: controller.signal,
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(
+                        result.message || "Failed to load admin dashboard"
+                    );
+                }
+
+                setAdminData(result.data);
+            } catch (err) {
+                if (err instanceof Error && err.name === "AbortError") {
+                    return;
+                }
+
+                setAdminError(
+                    err instanceof Error
+                        ? err.message
+                        : "Something went wrong"
+                );
+            } finally {
+                if (!controller.signal.aborted) {
+                    setAdminLoading(false);
+                }
+            }
+        };
+
+        fetchAdminDashboard();
+
+        return () => controller.abort();
+    }, [session]);
+
+    // Store Managers API
+    useEffect(() => {
+        if (!session || session.user.accountRole !== "ADMIN") return;
+
+        const controller = new AbortController();
+
+        const fetchStoreManagers = async () => {
+            try {
+                setManagerLoading(true);
+                setManagerError("");
+
+                const response = await fetch(
+                    `${process.env.NEXT_PUBLIC_API_URL}/api/admin/store-managers`,
+                    {
+                        method: "GET",
+                        credentials: "include",
+                        signal: controller.signal,
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(
+                        result.message || "Failed to load Store Managers"
+                    );
+                }
+
+                setStoreManagers(result.data);
+            } catch (err) {
+                if (err instanceof Error && err.name === "AbortError") {
+                    return;
+                }
+
+                setManagerError(
+                    err instanceof Error
+                        ? err.message
+                        : "Something went wrong"
+                );
+            } finally {
+                if (!controller.signal.aborted) {
+                    setManagerLoading(false);
+                }
+            }
+        };
+
+        fetchStoreManagers();
+
+        return () => controller.abort();
+    }, [session]);
+
+    // Activate / Deactivate Store Manager
+    const handleManagerStatus = async (manager: StoreManager) => {
+        if (updatingManager) return;
+
+        try {
+            setUpdatingManager(manager.id);
+
+            const response = await fetch(
+                `${process.env.NEXT_PUBLIC_API_URL}/api/admin/store-managers/${manager.id}/status`,
+                {
+                    method: "PATCH",
+                    credentials: "include",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        isActive: !manager.isActive,
+                    }),
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "Failed to update manager status"
+                );
+            }
+
+            setStoreManagers((previous) =>
+                previous.map((item) =>
+                    item.id === manager.id
+                        ? { ...item, isActive: !manager.isActive }
+                        : item
+                )
+            );
+
+            toast.success(result.message);
+        } catch (err) {
+            toast.error(
+                err instanceof Error
+                    ? err.message
+                    : "Something went wrong"
+            );
+        } finally {
+            setUpdatingManager(null);
+        }
+    };
+
+    if (isPending || !session) {
+        return (
+            <main className="flex min-h-[60vh] items-center justify-center bg-[#faf9e9]">
+                <p className="text-sm font-medium text-[#53745a]">
+                    Loading dashboard...
+                </p>
+            </main>
+        );
+    }
+
+    const role = session.user.accountRole;
+
+    const dashboardTitle =
+        role === "ADMIN"
+            ? "Admin Dashboard"
+            : role === "STORE_MANAGER"
+              ? "Store Manager Dashboard"
+              : "Customer Dashboard";
+
+    const stats = dashboardData?.stats;
+
+    const statCards = [
+        {
+            title: "Total Orders",
+            value: stats?.totalOrders ?? 0,
+            description: "All your orders",
+            icon: Package,
+            iconBg: "bg-[#e9f0e5]",
+            iconColor: "text-[#285637]",
+        },
+        {
+            title: "Pending Orders",
+            value: stats?.pendingOrders ?? 0,
+            description: "Awaiting completion",
+            icon: Clock3,
+            iconBg: "bg-[#fff2dc]",
+            iconColor: "text-[#bd8126]",
+        },
+        {
+            title: "Completed Orders",
+            value: stats?.completedOrders ?? 0,
+            description: "Successfully delivered",
+            icon: CheckCircle2,
+            iconBg: "bg-[#e5f3e9]",
+            iconColor: "text-[#26804b]",
+        },
+        {
+            title: "Cancelled Orders",
+            value: stats?.cancelledOrders ?? 0,
+            description: "Cancelled orders",
+            icon: XCircle,
+            iconBg: "bg-[#fbe9e7]",
+            iconColor: "text-[#c65c50]",
+        },
+    ];
+
+    const chartData = [
+        {
+            title: "Pending",
+            value: stats?.pendingOrders ?? 0,
+            color: "bg-amber-500",
+        },
+        {
+            title: "Completed",
+            value: stats?.completedOrders ?? 0,
+            color: "bg-emerald-600",
+        },
+        {
+            title: "Cancelled",
+            value: stats?.cancelledOrders ?? 0,
+            color: "bg-rose-500",
+        },
+    ];
+
+    const chartMax = Math.max(
+        ...chartData.map((item) => item.value),
+        1
+    );
+
+    const getStatusStyle = (status: Order["status"]) => {
+        switch (status) {
+            case "DELIVERED":
+                return "bg-emerald-50 text-emerald-700";
+            case "CANCELLED":
+                return "bg-rose-50 text-rose-700";
+            case "PROCESSING":
+                return "bg-blue-50 text-blue-700";
+            default:
+                return "bg-amber-50 text-amber-700";
+        }
+    };
+
+    const adminStatCards = adminData
+        ? [
+              {
+                  title: "Total Customers",
+                  value: adminData.stats.totalCustomers,
+                  icon: UserRound,
+                  color: "text-[#285637]",
+                  bg: "bg-[#e9f0e5]",
+              },
+              {
+                  title: "Store Managers",
+                  value: adminData.stats.totalStoreManagers,
+                  icon: Users,
+                  color: "text-blue-700",
+                  bg: "bg-blue-50",
+              },
+              {
+                  title: "Total Stores",
+                  value: adminData.stats.totalStores,
+                  icon: ShoppingBag,
+                  color: "text-purple-700",
+                  bg: "bg-purple-50",
+              },
+              {
+                  title: "Total Products",
+                  value: adminData.stats.totalProducts,
+                  icon: Package,
+                  color: "text-amber-700",
+                  bg: "bg-amber-50",
+              },
+              {
+                  title: "Total Orders",
+                  value: adminData.stats.totalOrders,
+                  icon: ChartNoAxesColumnIncreasing,
+                  color: "text-blue-700",
+                  bg: "bg-blue-50",
+              },
+              {
+                  title: "Pending Orders",
+                  value: adminData.stats.pendingOrders,
+                  icon: Clock3,
+                  color: "text-amber-700",
+                  bg: "bg-amber-50",
+              },
+              {
+                  title: "Delivered Orders",
+                  value: adminData.stats.deliveredOrders,
+                  icon: CheckCircle2,
+                  color: "text-emerald-700",
+                  bg: "bg-emerald-50",
+              },
+              {
+                  title: "Total Revenue",
+                  value:
+                      adminData.stats.totalRevenue === null
+                          ? "N/A"
+                          : `৳${adminData.stats.totalRevenue.toLocaleString()}`,
+                  icon: Package,
+                  color: "text-emerald-700",
+                  bg: "bg-emerald-50",
+              },
+          ]
+        : [];
+
+    return (
+        <main className="min-h-screen bg-[#faf9e9] px-4 py-7 sm:px-6 lg:px-10 lg:py-10">
+            <div className="mx-auto w-full max-w-screen-2xl">
+                {/* Welcome Header */}
+                <motion.section
+                    {...fadeUp}
+                    className="relative overflow-hidden rounded-2xl bg-linear-to-br from-[#174F2B] via-[#0B4A20] to-[#063C19] px-6 py-12 text-center text-white shadow-lg sm:px-9 sm:py-16"
+                >
+                    <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full border border-white/10" />
+                    <div className="pointer-events-none absolute -right-4 -top-12 size-52 rounded-full border border-white/10" />
+                    <div className="pointer-events-none absolute -bottom-28 left-1/4 size-56 rounded-full bg-white/5 blur-2xl" />
+
+                    <div className="relative mx-auto max-w-2xl">
+                        <p className="text-sm font-semibold tracking-widest text-[#b9d2a8]">
+                            WELCOME TO GREENBASKET
+                        </p>
+
+                        <h1 className="mt-4 font-serif text-3xl font-bold sm:text-4xl lg:text-5xl">
+                            {dashboardTitle}
+                        </h1>
+
+                        <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-white/75 sm:text-base">
+                            Hello, {session.user.name}. Here&apos;s your
+                            account overview and recent activity.
+                        </p>
+                    </div>
+                </motion.section>
+
+                {/* Admin Dashboard */}
+                {role === "ADMIN" && (
+                    <section className="mt-8">
+                        {adminLoading ? (
+                            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                                {Array.from({ length: 8 }).map((_, index) => (
+                                    <div
+                                        key={index}
+                                        className="h-40 animate-pulse rounded-2xl border border-[#e8e8d5] bg-white"
+                                    />
+                                ))}
+                            </div>
+                        ) : adminError ? (
+                            <div className="rounded-2xl border border-red-200 bg-white p-8 text-center">
+                                <p className="text-sm text-red-600">
+                                    {adminError}
+                                </p>
+
+                                <button
+                                    onClick={() => window.location.reload()}
+                                    className="mt-5 rounded-lg bg-[#173d25] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#285637]"
+                                >
+                                    Try Again
+                                </button>
+                            </div>
+                        ) : adminData ? (
+                            <>
+                                {/* Admin Overview */}
+                                <div className="mb-6">
+                                    <h2 className="font-serif text-2xl font-bold text-[#173d25]">
+                                        Admin Overview
+                                    </h2>
+
+                                    <p className="mt-2 text-sm text-[#92998c]">
+                                        Overview of GreenBasket marketplace
+                                        activity.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                                    {adminStatCards.map((card, index) => {
+                                        const Icon = card.icon;
+
+                                        return (
+                                            <motion.div
+                                                key={card.title}
+                                                {...fadeUp}
+                                                transition={{
+                                                    duration: 0.4,
+                                                    delay: index * 0.05,
+                                                }}
+                                                className="rounded-2xl border border-[#e8e8d5] bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+                                            >
+                                                <div className="flex items-center justify-between gap-3">
+                                                    <p className="text-sm font-medium text-[#737b70]">
+                                                        {card.title}
+                                                    </p>
+
+                                                    <span
+                                                        className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${card.bg} ${card.color}`}
+                                                    >
+                                                        <Icon
+                                                            size={22}
+                                                            strokeWidth={1.8}
+                                                        />
+                                                    </span>
+                                                </div>
+
+                                                <p className="mt-6 text-3xl font-bold tracking-tight text-[#173d25]">
+                                                    {card.value}
+                                                </p>
+                                            </motion.div>
+                                        );
+                                    })}
+                                </div>
+
+                                {adminData.stats.totalRevenue === null && (
+                                    <p className="mt-5 rounded-xl border border-[#e8e8d5] bg-white px-5 py-4 text-sm text-[#737b70]">
+                                        Revenue information will be available
+                                        after payment data is implemented.
+                                    </p>
+                                )}
+
+                                {/* Manage Store Managers */}
+                                <motion.section
+                                    {...fadeUp}
+                                    className="mt-10"
+                                >
+                                    <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                        <div>
+                                            <div className="flex items-center gap-3">
+                                                <span className="flex size-10 items-center justify-center rounded-xl bg-[#e9f0e5] text-[#285637]">
+                                                    <ShieldCheck size={21} />
+                                                </span>
+
+                                                <h2 className="font-serif text-2xl font-bold text-[#173d25]">
+                                                    Manage Store Managers
+                                                </h2>
+                                            </div>
+
+                                            <p className="mt-2 text-sm text-[#92998c]">
+                                                View and manage registered
+                                                Store Manager accounts.
+                                            </p>
+                                        </div>
+
+                                        <span className="w-fit rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#53745a] shadow-sm">
+                                            {storeManagers.length} Managers
+                                        </span>
+                                    </div>
+
+                                    <div className="overflow-hidden rounded-2xl border border-[#e8e8d5] bg-white shadow-sm">
+                                        {managerLoading ? (
+                                            <div className="space-y-4 p-6">
+                                                {[1, 2].map((item) => (
+                                                    <div
+                                                        key={item}
+                                                        className="h-20 animate-pulse rounded-xl bg-[#f3f3e7]"
+                                                    />
+                                                ))}
+                                            </div>
+                                        ) : managerError ? (
+                                            <div className="p-8 text-center">
+                                                <p className="text-sm text-red-600">
+                                                    {managerError}
+                                                </p>
+
+                                                <button
+                                                    onClick={() =>
+                                                        window.location.reload()
+                                                    }
+                                                    className="mt-4 rounded-lg bg-[#173d25] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#285637]"
+                                                >
+                                                    Try Again
+                                                </button>
+                                            </div>
+                                        ) : storeManagers.length === 0 ? (
+                                            <div className="px-5 py-12 text-center">
+                                                <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#e9f0e5] text-[#285637]">
+                                                    <Users size={25} />
+                                                </span>
+
+                                                <p className="mt-4 font-semibold text-[#173d25]">
+                                                    No Store Managers Found
+                                                </p>
+
+                                                <p className="mt-2 text-sm text-[#92998c]">
+                                                    Registered Store Managers
+                                                    will appear here.
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full min-w-150 text-left text-sm">
+                                                    <thead className="bg-[#f3f3e7] text-[#536454]">
+                                                        <tr>
+                                                            <th className="px-5 py-4 font-semibold">
+                                                                Manager
+                                                            </th>
+                                                            <th className="px-5 py-4 font-semibold">
+                                                                Email
+                                                            </th>
+                                                            <th className="px-5 py-4 font-semibold">
+                                                                Status
+                                                            </th>
+                                                            <th className="px-5 py-4 font-semibold">
+                                                                Action
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
+
+                                                    <tbody className="divide-y divide-[#eeeeDF]">
+                                                        {storeManagers.map(
+                                                            (manager) => (
+                                                                <tr
+                                                                    key={
+                                                                        manager.id
+                                                                    }
+                                                                    className="transition-colors hover:bg-[#faf9e9]"
+                                                                >
+                                                                    <td className="px-5 py-4">
+                                                                        <div className="flex items-center gap-3">
+                                                                            <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e9f0e5] font-semibold text-[#285637]">
+                                                                                {manager.image ? (
+                                                                                    <Image
+                                                                                        src={
+                                                                                            manager.image
+                                                                                        }
+                                                                                        alt={
+                                                                                            manager.name
+                                                                                        }
+                                                                                        fill
+                                                                                        sizes="40px"
+                                                                                        className="object-cover"
+                                                                                    />
+                                                                                ) : (
+                                                                                    manager.name
+                                                                                        ?.charAt(
+                                                                                            0
+                                                                                        )
+                                                                                        .toUpperCase()
+                                                                                )}
+                                                                            </div>
+
+                                                                            <span className="font-semibold text-[#173d25]">
+                                                                                {
+                                                                                    manager.name
+                                                                                }
+                                                                            </span>
+                                                                        </div>
+                                                                    </td>
+
+                                                                    <td className="px-5 py-4 text-[#737b70]">
+                                                                        {
+                                                                            manager.email
+                                                                        }
+                                                                    </td>
+
+                                                                    <td className="px-5 py-4">
+                                                                        <span
+                                                                            className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ${
+                                                                                manager.isActive
+                                                                                    ? "bg-emerald-50 text-emerald-700"
+                                                                                    : "bg-rose-50 text-rose-700"
+                                                                            }`}
+                                                                        >
+                                                                            {manager.isActive
+                                                                                ? "Active"
+                                                                                : "Inactive"}
+                                                                        </span>
+                                                                    </td>
+
+                                                                    <td className="px-5 py-4">
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                handleManagerStatus(
+                                                                                    manager
+                                                                                )
+                                                                            }
+                                                                            disabled={
+                                                                                updatingManager !==
+                                                                                    null
+                                                                            }
+                                                                            className={`rounded-lg px-4 py-2 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${
+                                                                                manager.isActive
+                                                                                    ? "bg-rose-600 hover:bg-rose-700"
+                                                                                    : "bg-emerald-600 hover:bg-emerald-700"
+                                                                            }`}
+                                                                        >
+                                                                            {updatingManager ===
+                                                                            manager.id
+                                                                                ? "Updating..."
+                                                                                : manager.isActive
+                                                                                  ? "Deactivate"
+                                                                                  : "Activate"}
+                                                                        </button>
+                                                                    </td>
+                                                                </tr>
+                                                            )
+                                                        )}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        )}
+                                    </div>
+                                </motion.section>
+                            </>
+                        ) : null}
+                    </section>
+                )}
+
+                {/* Customer Dashboard */}
+                {role === "USER" && (
+                    <>
+                        {isLoading ? (
+                            <div className="mt-8 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                                {statCards.map((card) => (
+                                    <div
+                                        key={card.title}
+                                        className="h-40 animate-pulse rounded-2xl border border-[#e8e8d5] bg-white"
+                                    />
+                                ))}
+                            </div>
+                        ) : error ? (
+                            <div className="mt-8 rounded-2xl border border-red-200 bg-white p-8 text-center">
+                                <p className="text-sm text-red-600">
+                                    {error}
+                                </p>
+
+                                <button
+                                    onClick={() => window.location.reload()}
+                                    className="mt-5 rounded-lg bg-[#173d25] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#285637]"
+                                >
+                                    Try Again
+                                </button>
+                            </div>
+                        ) : (
+                            <>
+                                {/* Statistics Cards */}
+                                <section className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                                    {statCards.map((card, index) => {
+                                        const Icon = card.icon;
+
+                                        return (
+                                            <motion.div
+                                                key={card.title}
+                                                {...fadeUp}
+                                                transition={{
+                                                    duration: 0.4,
+                                                    delay: index * 0.07,
+                                                }}
+                                                className="group rounded-2xl border border-[#e8e8d5] bg-white p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md"
+                                            >
+                                                <div className="flex items-center justify-between">
+                                                    <p className="text-sm font-medium text-[#737b70]">
+                                                        {card.title}
+                                                    </p>
+
+                                                    <span
+                                                        className={`flex size-12 items-center justify-center rounded-xl ${card.iconBg} ${card.iconColor}`}
+                                                    >
+                                                        <Icon
+                                                            size={22}
+                                                            strokeWidth={1.8}
+                                                        />
+                                                    </span>
+                                                </div>
+
+                                                <p className="mt-6 text-3xl font-bold tracking-tight text-[#173d25]">
+                                                    {card.value}
+                                                </p>
+
+                                                <p className="mt-2 text-xs text-[#92998c]">
+                                                    {card.description}
+                                                </p>
+                                            </motion.div>
+                                        );
+                                    })}
+                                </section>
+
+                                {/* Statistics and Profile */}
+                                <section className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+                                    {/* Order Statistics */}
+                                    <motion.div
+                                        {...fadeUp}
+                                        className="rounded-2xl border border-[#e8e8d5] bg-white p-6 shadow-sm sm:p-7 lg:col-span-2"
+                                    >
+                                        <div className="flex items-start justify-between gap-4">
+                                            <div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="flex size-9 items-center justify-center rounded-lg bg-[#e9f0e5] text-[#285637]">
+                                                        <ChartNoAxesColumnIncreasing
+                                                            size={19}
+                                                        />
+                                                    </span>
+
+                                                    <h2 className="font-serif text-xl font-bold text-[#173d25]">
+                                                        Order Statistics
+                                                    </h2>
+                                                </div>
+
+                                                <p className="mt-2 text-sm text-[#92998c]">
+                                                    Overview of your order
+                                                    status
+                                                </p>
+                                            </div>
+
+                                            <span className="rounded-full bg-[#f3f3e7] px-3 py-1.5 text-xs font-semibold text-[#53745a]">
+                                                All Orders
+                                            </span>
+                                        </div>
+
+                                        <div className="mt-9 space-y-7">
+                                            {chartData.map((item) => (
+                                                <div key={item.title}>
+                                                    <div className="mb-3 flex items-center justify-between">
+                                                        <span className="text-sm font-medium text-[#536454]">
+                                                            {item.title}
+                                                        </span>
+
+                                                        <span className="text-sm font-bold text-[#173d25]">
+                                                            {item.value}
+                                                        </span>
+                                                    </div>
+
+                                                    <div className="h-3 overflow-hidden rounded-full bg-[#f1f1e7]">
+                                                        <div
+                                                            className={`h-full rounded-full transition-all duration-700 ${item.color}`}
+                                                            style={{
+                                                                width: `${(item.value / chartMax) * 100}%`,
+                                                            }}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+
+                                        {!stats?.totalOrders && (
+                                            <p className="mt-8 rounded-xl bg-[#faf9e9] px-4 py-4 text-center text-xs leading-5 text-[#92998c]">
+                                                Your order statistics will
+                                                appear here after your first
+                                                order.
+                                            </p>
+                                        )}
+                                    </motion.div>
+
+                                    {/* My Profile */}
+                                    <motion.div
+                                        {...fadeUp}
+                                        className="rounded-2xl border border-[#e8e8d5] bg-white p-6 shadow-sm sm:p-7"
+                                    >
+                                        <div className="flex items-center justify-between">
+                                            <h2 className="font-serif text-xl font-bold text-[#173d25]">
+                                                My Profile
+                                            </h2>
+
+                                            <span className="flex size-9 items-center justify-center rounded-lg bg-[#e9f0e5] text-[#285637]">
+                                                <UserRound size={19} />
+                                            </span>
+                                        </div>
+
+                                        <div className="mt-7 flex flex-col items-center border-b border-[#eeeeDF] pb-6 text-center">
+                                            <div className="relative size-20 overflow-hidden rounded-full border-4 border-[#e9f0e5] bg-[#173d25]">
+                                                {session.user.image ? (
+                                                    <Image
+                                                        src={session.user.image}
+                                                        alt={
+                                                            session.user.name ||
+                                                            "Profile"
+                                                        }
+                                                        fill
+                                                        sizes="80px"
+                                                        className="object-cover"
+                                                    />
+                                                ) : (
+                                                    <div className="flex size-full items-center justify-center font-serif text-3xl font-bold text-white">
+                                                        {session.user.name
+                                                            ?.charAt(0)
+                                                            .toUpperCase()}
+                                                    </div>
+                                                )}
+                                            </div>
+
+                                            <h3 className="mt-4 text-lg font-semibold text-[#173d25]">
+                                                {session.user.name}
+                                            </h3>
+
+                                            <p className="mt-1 break-all text-sm text-[#92998c]">
+                                                {session.user.email}
+                                            </p>
+                                        </div>
+
+                                        <div className="mt-6 space-y-5">
+                                            <div className="flex items-start gap-3">
+                                                <span className="mt-0.5 text-[#83A66C]">
+                                                    <UserRound size={17} />
+                                                </span>
+
+                                                <div>
+                                                    <p className="text-xs text-[#92998c]">
+                                                        Account Type
+                                                    </p>
+                                                    <p className="mt-1 text-sm font-semibold text-[#173d25]">
+                                                        Customer
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-start gap-3">
+                                                <span className="mt-0.5 text-[#83A66C]">
+                                                    <Mail size={17} />
+                                                </span>
+
+                                                <div className="min-w-0">
+                                                    <p className="text-xs text-[#92998c]">
+                                                        Email Address
+                                                    </p>
+                                                    <p className="mt-1 break-all text-sm font-semibold text-[#173d25]">
+                                                        {session.user.email}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <button
+                                            onClick={() =>
+                                                router.push("/profile")
+                                            }
+                                            className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-[#087d2c] px-4 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#075f25]"
+                                        >
+                                            View Profile
+                                            <ArrowUpRight size={17} />
+                                        </button>
+                                    </motion.div>
+                                </section>
+
+                                {/* Recent Orders */}
+                                <motion.section
+                                    {...fadeUp}
+                                    className="mt-8"
+                                >
+                                    <div className="mb-5 flex items-center gap-3">
+                                        <span className="flex size-10 items-center justify-center rounded-xl bg-[#e9f0e5] text-[#285637]">
+                                            <ShoppingBag size={20} />
+                                        </span>
+
+                                        <div>
+                                            <h2 className="font-serif text-2xl font-bold text-[#173d25]">
+                                                Recent Orders
+                                            </h2>
+
+                                            <p className="mt-1 text-sm text-[#92998c]">
+                                                Track your latest purchases
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="overflow-hidden rounded-2xl border border-[#e8e8d5] bg-white shadow-sm">
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full min-w-150 text-left text-sm">
+                                                <thead className="bg-[#f3f3e7] text-[#536454]">
+                                                    <tr>
+                                                        <th className="px-5 py-4 font-semibold">
+                                                            Order Number
+                                                        </th>
+                                                        <th className="px-5 py-4 font-semibold">
+                                                            Date
+                                                        </th>
+                                                        <th className="px-5 py-4 font-semibold">
+                                                            Amount
+                                                        </th>
+                                                        <th className="px-5 py-4 font-semibold">
+                                                            Status
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+
+                                                <tbody className="divide-y divide-[#eeeeDF]">
+                                                    {dashboardData?.recentOrders.length ? (
+                                                        dashboardData.recentOrders.map(
+                                                            (order) => (
+                                                                <tr
+                                                                    key={
+                                                                        order._id
+                                                                    }
+                                                                    className="transition-colors hover:bg-[#faf9e9]"
+                                                                >
+                                                                    <td className="px-5 py-4 font-semibold text-[#173d25]">
+                                                                        {
+                                                                            order.orderNumber
+                                                                        }
+                                                                    </td>
+
+                                                                    <td className="px-5 py-4 text-[#737b70]">
+                                                                        {new Date(
+                                                                            order.createdAt
+                                                                        ).toLocaleDateString()}
+                                                                    </td>
+
+                                                                    <td className="px-5 py-4 font-semibold text-[#173d25]">
+                                                                        ৳
+                                                                        {order.totalAmount.toLocaleString()}
+                                                                    </td>
+
+                                                                    <td className="px-5 py-4">
+                                                                        <span
+                                                                            className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(order.status)}`}
+                                                                        >
+                                                                            {
+                                                                                order.status
+                                                                            }
+                                                                        </span>
+                                                                    </td>
+                                                                </tr>
+                                                            )
+                                                        )
+                                                    ) : (
+                                                        <tr>
+                                                            <td
+                                                                colSpan={4}
+                                                                className="px-5 py-14 text-center"
+                                                            >
+                                                                <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#f3f3e7] text-[#53745a]">
+                                                                    <ShoppingBag
+                                                                        size={
+                                                                            22
+                                                                        }
+                                                                    />
+                                                                </div>
+
+                                                                <p className="mt-4 font-semibold text-[#173d25]">
+                                                                    You have no
+                                                                    orders yet.
+                                                                </p>
+
+                                                                <p className="mt-2 text-xs text-[#92998c]">
+                                                                    Your recent
+                                                                    orders will
+                                                                    appear here.
+                                                                </p>
+                                                            </td>
+                                                        </tr>
+                                                    )}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </motion.section>
+                            </>
+                        )}
+                    </>
+                )}
+            </div>
+        </main>
+    );
+}

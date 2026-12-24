@@ -1,7 +1,8 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent, type KeyboardEvent } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
 import { ShoppingCart, RefreshCw, Leaf } from "lucide-react";
@@ -19,6 +20,8 @@ interface ProductsResponse {
 }
 
 export default function FeaturedProducts() {
+    const router = useRouter();
+
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -78,6 +81,33 @@ export default function FeaturedProducts() {
 
         return () => controller.abort();
     }, [retryCount]);
+
+    // Navigate to product details when clicking the card
+    const handleCardClick = (
+        event: MouseEvent<HTMLElement>,
+        productId: string
+    ) => {
+        const target = event.target as HTMLElement;
+
+        if (target.closest("a, button")) {
+            return;
+        }
+
+        router.push(`/shop/${productId}`);
+    };
+
+    // Keyboard accessibility for product cards
+    const handleCardKeyDown = (
+        event: KeyboardEvent<HTMLElement>,
+        productId: string
+    ) => {
+        if (event.target !== event.currentTarget) return;
+
+        if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            router.push(`/shop/${productId}`);
+        }
+    };
 
     const handleAddToCart = (product: Product) => {
         const added = addToCart(product);
@@ -219,7 +249,16 @@ export default function FeaturedProducts() {
                                             ? undefined
                                             : { y: -6 }
                                     }
-                                    className="group overflow-hidden rounded-2xl border border-[#e8ebd9] bg-white shadow-sm transition-shadow duration-300 hover:shadow-lg"
+                                    onClick={(event) =>
+                                        handleCardClick(event, product._id)
+                                    }
+                                    onKeyDown={(event) =>
+                                        handleCardKeyDown(event, product._id)
+                                    }
+                                    role="link"
+                                    tabIndex={0}
+                                    aria-label={`View details of ${product.name}`}
+                                    className="group cursor-pointer overflow-hidden rounded-2xl border border-[#e8ebd9] bg-white shadow-sm transition-shadow duration-300 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087d2c]"
                                 >
                                     {/* Product Image */}
                                     <div className="relative aspect-square overflow-hidden bg-[#f1f4e5]">
@@ -284,7 +323,10 @@ export default function FeaturedProducts() {
 
                                         {/* Add to Cart */}
                                         <button
-                                            onClick={() => handleAddToCart(product)}
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                handleAddToCart(product);
+                                            }}
                                             disabled={isOutOfStock}
                                             className={`mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition-all duration-300 sm:text-sm ${
                                                 isOutOfStock

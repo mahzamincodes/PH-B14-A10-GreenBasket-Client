@@ -2,9 +2,23 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Leaf, Menu, X } from "lucide-react";
+import Image from "next/image";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+    Leaf,
+    Menu,
+    X,
+    ShoppingCart,
+    UserRound,
+    LogOut,
+    LayoutDashboard,
+    ChevronDown,
+} from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { toast } from "sonner";
+import { useSession, signOut } from "@/lib/auth-client";
+import { useCart } from "@/providers/CartProvider";
 
 const navLinks = [
     { name: "Home", href: "/" },
@@ -15,8 +29,54 @@ const linkClass =
     "inline-block origin-center text-[15px] font-normal text-black transition-[color,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.08] hover:text-[#0B4A20]";
 
 export default function Navbar() {
+    const router = useRouter();
+    const profileRef = useRef<HTMLDivElement>(null);
+
     const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const [imageError, setImageError] = useState(false);
+
     const reduceMotion = useReducedMotion();
+
+    const { data: session, isPending } = useSession();
+    const { totalItems } = useCart();
+
+    const user = session?.user;
+
+    const dashboardLabel =
+        user?.accountRole === "ADMIN"
+            ? "Admin Dashboard"
+            : user?.accountRole === "STORE_MANAGER"
+              ? "Store Manager Dashboard"
+              : "My Dashboard";
+
+    // Close profile dropdown on outside click or Escape key
+    useEffect(() => {
+        if (!isProfileOpen) return;
+
+        const handleOutsideClick = (event: PointerEvent) => {
+            if (
+                profileRef.current &&
+                !profileRef.current.contains(event.target as Node)
+            ) {
+                setIsProfileOpen(false);
+            }
+        };
+
+        const handleEscapeKey = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setIsProfileOpen(false);
+            }
+        };
+
+        document.addEventListener("pointerdown", handleOutsideClick);
+        document.addEventListener("keydown", handleEscapeKey);
+
+        return () => {
+            document.removeEventListener("pointerdown", handleOutsideClick);
+            document.removeEventListener("keydown", handleEscapeKey);
+        };
+    }, [isProfileOpen]);
 
     const menuVariants = {
         hidden: {
@@ -56,6 +116,31 @@ export default function Navbar() {
         },
     };
 
+    const handleSignOut = async () => {
+        try {
+            const { error } = await signOut();
+
+            if (error) {
+                toast.error("Logout failed. Please try again.");
+                return;
+            }
+
+            setIsProfileOpen(false);
+            setIsMenuOpen(false);
+
+            toast.success("Logged out successfully!");
+
+            router.push("/");
+            router.refresh();
+        } catch {
+            toast.error("Logout failed. Please try again.");
+        }
+    };
+
+    const handleImageError = () => {
+        setImageError(true);
+    };
+
     return (
         <motion.header
             initial={reduceMotion ? false : { opacity: 0, y: -20 }}
@@ -77,7 +162,11 @@ export default function Navbar() {
                     aria-label="GreenBasket home"
                 >
                     <motion.span
-                        whileHover={reduceMotion ? undefined : { scale: 1.08, rotate: -5 }}
+                        whileHover={
+                            reduceMotion
+                                ? undefined
+                                : { scale: 1.08, rotate: -5 }
+                        }
                         transition={{ duration: 0.3 }}
                         className="flex h-10 w-10 items-center justify-center rounded-xl bg-linear-to-br from-[#0B4A20] to-[#83A66C] text-white shadow-sm"
                     >
@@ -103,27 +192,140 @@ export default function Navbar() {
                             </Link>
                         </motion.div>
                     ))}
+
+                    {user && (
+                        <motion.div
+                            whileHover={reduceMotion ? undefined : { y: -2 }}
+                            transition={{ duration: 0.25 }}
+                        >
+                            <Link href="/dashboard" className={linkClass}>
+                                Dashboard
+                            </Link>
+                        </motion.div>
+                    )}
                 </div>
 
-                {/* Desktop Auth Actions */}
-                <div className="hidden items-center gap-3 md:flex">
-                    <motion.div
-                        whileHover={reduceMotion ? undefined : { y: -2 }}
-                        transition={{ duration: 0.25 }}
+                {/* Desktop Actions */}
+                <div className="hidden items-center gap-5 md:flex">
+                    <Link
+                        href="/cart"
+                        aria-label={`Shopping cart with ${totalItems} items`}
+                        className="relative flex items-center justify-center text-[#315b35] transition-colors hover:text-[#0B4A20]"
                     >
-                        <Link href="/login" className={linkClass}>
-                            Login
-                        </Link>
-                    </motion.div>
+                        <ShoppingCart size={23} />
 
-                    <motion.div
-                        whileHover={reduceMotion ? undefined : { y: -2 }}
-                        transition={{ duration: 0.25 }}
-                    >
-                        <Link href="/register" className={linkClass}>
-                            Register
-                        </Link>
-                    </motion.div>
+                        {totalItems > 0 && (
+                            <span className="absolute -right-2.5 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#0B4A20] px-1 text-[11px] font-semibold text-white">
+                                {totalItems > 99 ? "99+" : totalItems}
+                            </span>
+                        )}
+                    </Link>
+
+                    {isPending ? (
+                        <div className="h-9 w-24 animate-pulse rounded-lg bg-[#e7e9df]" />
+                    ) : user ? (
+                        <div ref={profileRef} className="relative">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setIsProfileOpen(!isProfileOpen)
+                                }
+                                className="flex items-center gap-2 rounded-full border border-[#e7e9df] bg-white px-2 py-1.5 transition-colors hover:bg-[#edf2e9]"
+                                aria-expanded={isProfileOpen}
+                                aria-label="Open profile menu"
+                                aria-haspopup="true"
+                            >
+                                {user.image && !imageError ? (
+                                    <Image
+                                        src={user.image}
+                                        alt={user.name}
+                                        width={32}
+                                        height={32}
+                                        unoptimized
+                                        onError={handleImageError}
+                                        className="h-8 w-8 rounded-full object-cover"
+                                    />
+                                ) : (
+                                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#e8f2cf] text-[#0B4A20]">
+                                        <UserRound size={18} />
+                                    </span>
+                                )}
+
+                                <span className="max-w-28 truncate text-sm font-medium text-[#315b35]">
+                                    {user.name}
+                                </span>
+
+                                <ChevronDown
+                                    size={16}
+                                    className={`transition-transform ${
+                                        isProfileOpen ? "rotate-180" : ""
+                                    }`}
+                                />
+                            </button>
+
+                            <AnimatePresence>
+                                {isProfileOpen && (
+                                    <motion.div
+                                        initial={{ opacity: 0, y: 8 }}
+                                        animate={{ opacity: 1, y: 0 }}
+                                        exit={{ opacity: 0, y: 8 }}
+                                        transition={{ duration: 0.2 }}
+                                        className="absolute right-0 top-full mt-3 w-60 overflow-hidden rounded-xl border border-[#e7e9df] bg-white p-2 shadow-lg"
+                                    >
+                                        <div className="border-b border-[#e7e9df] px-3 py-3">
+                                            <p className="truncate text-sm font-semibold text-[#123c25]">
+                                                {user.name}
+                                            </p>
+                                            <p className="truncate text-xs text-[#626b5e]">
+                                                {user.email}
+                                            </p>
+                                        </div>
+
+                                        <Link
+                                            href="/profile"
+                                            onClick={() =>
+                                                setIsProfileOpen(false)
+                                            }
+                                            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
+                                        >
+                                            <UserRound size={17} />
+                                            Profile
+                                        </Link>
+
+                                        <Link
+                                            href="/dashboard"
+                                            onClick={() =>
+                                                setIsProfileOpen(false)
+                                            }
+                                            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
+                                        >
+                                            <LayoutDashboard size={17} />
+                                            {dashboardLabel}
+                                        </Link>
+
+                                        <button
+                                            type="button"
+                                            onClick={handleSignOut}
+                                            className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-red-600 transition-colors hover:bg-red-50"
+                                        >
+                                            <LogOut size={17} />
+                                            Logout
+                                        </button>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                        </div>
+                    ) : (
+                        <>
+                            <Link href="/login" className={linkClass}>
+                                Login
+                            </Link>
+
+                            <Link href="/register" className={linkClass}>
+                                Register
+                            </Link>
+                        </>
+                    )}
                 </div>
 
                 {/* Mobile Menu Toggle */}
@@ -183,26 +385,110 @@ export default function Navbar() {
                                 </motion.div>
                             ))}
 
-                            <motion.div
-                                variants={itemVariants}
-                                className="mt-3 flex gap-3 border-t border-[#e7e9df] pt-4"
-                            >
+                            <motion.div variants={itemVariants}>
                                 <Link
-                                    href="/login"
+                                    href="/cart"
                                     onClick={() => setIsMenuOpen(false)}
-                                    className={`flex-1 text-center ${linkClass}`}
+                                    className="flex items-center gap-2 text-[15px] text-[#315b35]"
                                 >
-                                    Login
-                                </Link>
-
-                                <Link
-                                    href="/register"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className={`flex-1 text-center ${linkClass}`}
-                                >
-                                    Register
+                                    <ShoppingCart size={19} />
+                                    Cart ({totalItems})
                                 </Link>
                             </motion.div>
+
+                            {isPending ? (
+                                <div className="h-9 animate-pulse rounded-lg bg-[#e7e9df]" />
+                            ) : user ? (
+                                <>
+                                    <motion.div
+                                        variants={itemVariants}
+                                        className="flex items-center gap-3 border-t border-[#e7e9df] pt-4"
+                                    >
+                                        {user.image && !imageError ? (
+                                            <Image
+                                                src={user.image}
+                                                alt={user.name}
+                                                width={40}
+                                                height={40}
+                                                unoptimized
+                                                onError={handleImageError}
+                                                className="h-10 w-10 rounded-full object-cover"
+                                            />
+                                        ) : (
+                                            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#e8f2cf] text-[#0B4A20]">
+                                                <UserRound size={20} />
+                                            </span>
+                                        )}
+
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-semibold text-[#123c25]">
+                                                {user.name}
+                                            </p>
+                                            <p className="truncate text-xs text-[#626b5e]">
+                                                {user.email}
+                                            </p>
+                                        </div>
+                                    </motion.div>
+
+                                    <motion.div variants={itemVariants}>
+                                        <Link
+                                            href="/profile"
+                                            onClick={() =>
+                                                setIsMenuOpen(false)
+                                            }
+                                            className="flex items-center gap-2 text-[15px] text-[#315b35]"
+                                        >
+                                            <UserRound size={18} />
+                                            Profile
+                                        </Link>
+                                    </motion.div>
+
+                                    <motion.div variants={itemVariants}>
+                                        <Link
+                                            href="/dashboard"
+                                            onClick={() =>
+                                                setIsMenuOpen(false)
+                                            }
+                                            className="flex items-center gap-2 text-[15px] text-[#315b35]"
+                                        >
+                                            <LayoutDashboard size={18} />
+                                            {dashboardLabel}
+                                        </Link>
+                                    </motion.div>
+
+                                    <motion.div variants={itemVariants}>
+                                        <button
+                                            type="button"
+                                            onClick={handleSignOut}
+                                            className="flex items-center gap-2 text-[15px] text-red-600"
+                                        >
+                                            <LogOut size={18} />
+                                            Logout
+                                        </button>
+                                    </motion.div>
+                                </>
+                            ) : (
+                                <motion.div
+                                    variants={itemVariants}
+                                    className="mt-3 flex gap-3 border-t border-[#e7e9df] pt-4"
+                                >
+                                    <Link
+                                        href="/login"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className={`flex-1 text-center ${linkClass}`}
+                                    >
+                                        Login
+                                    </Link>
+
+                                    <Link
+                                        href="/register"
+                                        onClick={() => setIsMenuOpen(false)}
+                                        className={`flex-1 text-center ${linkClass}`}
+                                    >
+                                        Register
+                                    </Link>
+                                </motion.div>
+                            )}
                         </div>
                     </motion.div>
                 )}
