@@ -39,6 +39,14 @@ interface DashboardData {
     recentOrders: Order[];
 }
 
+interface CustomerDashboardResponse {
+    totalOrders: number;
+    pendingOrders: number;
+    deliveredOrders: number;
+    cancelledOrders: number;
+    recentOrders: Order[];
+}
+
 interface AdminDashboardData {
     stats: {
         totalCustomers: number;
@@ -124,19 +132,31 @@ export default function DashboardPage() {
                     {
                         method: "GET",
                         credentials: "include",
+                        cache: "no-store",
                         signal: controller.signal,
                     }
                 );
 
-                const result = await response.json();
+                const result: CustomerDashboardResponse =
+                    await response.json();
 
-                if (!response.ok || !result.success) {
+                if (!response.ok) {
                     throw new Error(
-                        result.message || "Failed to load dashboard"
+                        (result as unknown as { message?: string }).message ||
+                            "Failed to load dashboard"
                     );
                 }
 
-                setDashboardData(result.data);
+                // Convert the server response into the client dashboard format.
+                setDashboardData({
+                    stats: {
+                        totalOrders: result.totalOrders,
+                        pendingOrders: result.pendingOrders,
+                        completedOrders: result.deliveredOrders,
+                        cancelledOrders: result.cancelledOrders,
+                    },
+                    recentOrders: result.recentOrders ?? [],
+                });
             } catch (err) {
                 if (err instanceof Error && err.name === "AbortError") {
                     return;
@@ -669,9 +689,7 @@ export default function DashboardPage() {
                                                         {storeManagers.map(
                                                             (manager) => (
                                                                 <tr
-                                                                    key={
-                                                                        manager.id
-                                                                    }
+                                                                    key={manager.id}
                                                                     className="transition-colors hover:bg-[#faf9e9]"
                                                                 >
                                                                     <td className="px-5 py-4">
@@ -679,37 +697,27 @@ export default function DashboardPage() {
                                                                             <div className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#e9f0e5] font-semibold text-[#285637]">
                                                                                 {manager.image ? (
                                                                                     <Image
-                                                                                        src={
-                                                                                            manager.image
-                                                                                        }
-                                                                                        alt={
-                                                                                            manager.name
-                                                                                        }
+                                                                                        src={manager.image}
+                                                                                        alt={manager.name}
                                                                                         fill
                                                                                         sizes="40px"
                                                                                         className="object-cover"
                                                                                     />
                                                                                 ) : (
                                                                                     manager.name
-                                                                                        ?.charAt(
-                                                                                            0
-                                                                                        )
+                                                                                        ?.charAt(0)
                                                                                         .toUpperCase()
                                                                                 )}
                                                                             </div>
 
                                                                             <span className="font-semibold text-[#173d25]">
-                                                                                {
-                                                                                    manager.name
-                                                                                }
+                                                                                {manager.name}
                                                                             </span>
                                                                         </div>
                                                                     </td>
 
                                                                     <td className="px-5 py-4 text-[#737b70]">
-                                                                        {
-                                                                            manager.email
-                                                                        }
+                                                                        {manager.email}
                                                                     </td>
 
                                                                     <td className="px-5 py-4">
@@ -730,22 +738,16 @@ export default function DashboardPage() {
                                                                         <button
                                                                             type="button"
                                                                             onClick={() =>
-                                                                                handleManagerStatus(
-                                                                                    manager
-                                                                                )
+                                                                                handleManagerStatus(manager)
                                                                             }
-                                                                            disabled={
-                                                                                updatingManager !==
-                                                                                    null
-                                                                            }
+                                                                            disabled={updatingManager !== null}
                                                                             className={`rounded-lg px-4 py-2 text-xs font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50 ${
                                                                                 manager.isActive
                                                                                     ? "bg-rose-600 hover:bg-rose-700"
                                                                                     : "bg-emerald-600 hover:bg-emerald-700"
                                                                             }`}
                                                                         >
-                                                                            {updatingManager ===
-                                                                            manager.id
+                                                                            {updatingManager === manager.id
                                                                                 ? "Updating..."
                                                                                 : manager.isActive
                                                                                   ? "Deactivate"
@@ -846,9 +848,7 @@ export default function DashboardPage() {
                                             <div>
                                                 <div className="flex items-center gap-2">
                                                     <span className="flex size-9 items-center justify-center rounded-lg bg-[#e9f0e5] text-[#285637]">
-                                                        <ChartNoAxesColumnIncreasing
-                                                            size={19}
-                                                        />
+                                                        <ChartNoAxesColumnIncreasing size={19} />
                                                     </span>
 
                                                     <h2 className="font-serif text-xl font-bold text-[#173d25]">
@@ -921,10 +921,7 @@ export default function DashboardPage() {
                                                 {session.user.image ? (
                                                     <Image
                                                         src={session.user.image}
-                                                        alt={
-                                                            session.user.name ||
-                                                            "Profile"
-                                                        }
+                                                        alt={session.user.name || "Profile"}
                                                         fill
                                                         sizes="80px"
                                                         className="object-cover"
@@ -980,9 +977,7 @@ export default function DashboardPage() {
                                         </div>
 
                                         <button
-                                            onClick={() =>
-                                                router.push("/profile")
-                                            }
+                                            onClick={() => router.push("/profile")}
                                             className="mt-7 flex w-full items-center justify-center gap-2 rounded-xl bg-[#087d2c] px-4 py-3 text-sm font-semibold text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#075f25]"
                                         >
                                             View Profile
@@ -1037,15 +1032,11 @@ export default function DashboardPage() {
                                                         dashboardData.recentOrders.map(
                                                             (order) => (
                                                                 <tr
-                                                                    key={
-                                                                        order._id
-                                                                    }
+                                                                    key={order._id}
                                                                     className="transition-colors hover:bg-[#faf9e9]"
                                                                 >
                                                                     <td className="px-5 py-4 font-semibold text-[#173d25]">
-                                                                        {
-                                                                            order.orderNumber
-                                                                        }
+                                                                        {order.orderNumber}
                                                                     </td>
 
                                                                     <td className="px-5 py-4 text-[#737b70]">
@@ -1063,9 +1054,7 @@ export default function DashboardPage() {
                                                                         <span
                                                                             className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(order.status)}`}
                                                                         >
-                                                                            {
-                                                                                order.status
-                                                                            }
+                                                                            {order.status}
                                                                         </span>
                                                                     </td>
                                                                 </tr>
@@ -1078,11 +1067,7 @@ export default function DashboardPage() {
                                                                 className="px-5 py-14 text-center"
                                                             >
                                                                 <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-[#f3f3e7] text-[#53745a]">
-                                                                    <ShoppingBag
-                                                                        size={
-                                                                            22
-                                                                        }
-                                                                    />
+                                                                    <ShoppingBag size={22} />
                                                                 </div>
 
                                                                 <p className="mt-4 font-semibold text-[#173d25]">

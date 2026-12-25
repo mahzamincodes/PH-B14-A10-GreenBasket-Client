@@ -14,6 +14,7 @@ import {
     LogOut,
     LayoutDashboard,
     ChevronDown,
+    ClipboardList,
 } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
@@ -139,6 +140,11 @@ export default function Navbar() {
 
     const handleImageError = () => {
         setImageError(true);
+    };
+
+    const closeMenus = () => {
+        setIsProfileOpen(false);
+        setIsMenuOpen(false);
     };
 
     return (
@@ -282,25 +288,46 @@ export default function Navbar() {
                                         </div>
 
                                         <Link
-                                            href="/profile"
-                                            onClick={() =>
-                                                setIsProfileOpen(false)
-                                            }
-                                            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
-                                        >
-                                            <UserRound size={17} />
-                                            Profile
-                                        </Link>
-
-                                        <Link
                                             href="/dashboard"
-                                            onClick={() =>
-                                                setIsProfileOpen(false)
-                                            }
+                                            onClick={closeMenus}
                                             className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
                                         >
                                             <LayoutDashboard size={17} />
                                             {dashboardLabel}
+                                        </Link>
+
+                                        <Link
+                                            href="/orders"
+                                            onClick={closeMenus}
+                                            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
+                                        >
+                                            <ClipboardList size={17} />
+                                            My Orders
+                                        </Link>
+
+                                        <Link
+                                            href="/cart"
+                                            onClick={closeMenus}
+                                            className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
+                                        >
+                                            <span className="flex items-center gap-2">
+                                                <ShoppingCart size={17} />
+                                                My Cart
+                                            </span>
+                                            {totalItems > 0 && (
+                                                <span className="rounded-full bg-[#e8f2cf] px-2 py-0.5 text-xs font-semibold text-[#0B4A20]">
+                                                    {totalItems}
+                                                </span>
+                                            )}
+                                        </Link>
+
+                                        <Link
+                                            href="/profile"
+                                            onClick={closeMenus}
+                                            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
+                                        >
+                                            <UserRound size={17} />
+                                            My Profile
                                         </Link>
 
                                         <button
@@ -377,24 +404,13 @@ export default function Navbar() {
                                 >
                                     <Link
                                         href={link.href}
-                                        onClick={() => setIsMenuOpen(false)}
+                                        onClick={closeMenus}
                                         className={linkClass}
                                     >
                                         {link.name}
                                     </Link>
                                 </motion.div>
                             ))}
-
-                            <motion.div variants={itemVariants}>
-                                <Link
-                                    href="/cart"
-                                    onClick={() => setIsMenuOpen(false)}
-                                    className="flex items-center gap-2 text-[15px] text-[#315b35]"
-                                >
-                                    <ShoppingCart size={19} />
-                                    Cart ({totalItems})
-                                </Link>
-                            </motion.div>
 
                             {isPending ? (
                                 <div className="h-9 animate-pulse rounded-lg bg-[#e7e9df]" />
@@ -432,27 +448,45 @@ export default function Navbar() {
 
                                     <motion.div variants={itemVariants}>
                                         <Link
-                                            href="/profile"
-                                            onClick={() =>
-                                                setIsMenuOpen(false)
-                                            }
+                                            href="/dashboard"
+                                            onClick={closeMenus}
                                             className="flex items-center gap-2 text-[15px] text-[#315b35]"
                                         >
-                                            <UserRound size={18} />
-                                            Profile
+                                            <LayoutDashboard size={18} />
+                                            {dashboardLabel}
                                         </Link>
                                     </motion.div>
 
                                     <motion.div variants={itemVariants}>
                                         <Link
-                                            href="/dashboard"
-                                            onClick={() =>
-                                                setIsMenuOpen(false)
-                                            }
+                                            href="/orders"
+                                            onClick={closeMenus}
                                             className="flex items-center gap-2 text-[15px] text-[#315b35]"
                                         >
-                                            <LayoutDashboard size={18} />
-                                            {dashboardLabel}
+                                            <ClipboardList size={18} />
+                                            My Orders
+                                        </Link>
+                                    </motion.div>
+
+                                    <motion.div variants={itemVariants}>
+                                        <Link
+                                            href="/cart"
+                                            onClick={closeMenus}
+                                            className="flex items-center gap-2 text-[15px] text-[#315b35]"
+                                        >
+                                            <ShoppingCart size={18} />
+                                            My Cart ({totalItems})
+                                        </Link>
+                                    </motion.div>
+
+                                    <motion.div variants={itemVariants}>
+                                        <Link
+                                            href="/profile"
+                                            onClick={closeMenus}
+                                            className="flex items-center gap-2 text-[15px] text-[#315b35]"
+                                        >
+                                            <UserRound size={18} />
+                                            My Profile
                                         </Link>
                                     </motion.div>
 
@@ -474,7 +508,7 @@ export default function Navbar() {
                                 >
                                     <Link
                                         href="/login"
-                                        onClick={() => setIsMenuOpen(false)}
+                                        onClick={closeMenus}
                                         className={`flex-1 text-center ${linkClass}`}
                                     >
                                         Login
@@ -482,7 +516,7 @@ export default function Navbar() {
 
                                     <Link
                                         href="/register"
-                                        onClick={() => setIsMenuOpen(false)}
+                                        onClick={closeMenus}
                                         className={`flex-1 text-center ${linkClass}`}
                                     >
                                         Register

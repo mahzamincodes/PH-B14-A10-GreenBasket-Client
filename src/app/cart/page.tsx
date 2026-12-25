@@ -3,6 +3,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import {
     ArrowLeft,
@@ -13,11 +14,16 @@ import {
     Trash2,
     ShoppingBag,
 } from "lucide-react";
+import { toast } from "sonner";
+import { useSession } from "@/lib/auth-client";
 import { useCart } from "@/providers/CartProvider";
 
 const formatPrice = (amount: number) => `৳${amount.toFixed(2)}`;
 
 export default function CartPage() {
+    const router = useRouter();
+    const { data: session, isPending } = useSession();
+
     const {
         cartItems,
         totalItems,
@@ -27,6 +33,18 @@ export default function CartPage() {
         removeFromCart,
         clearCart,
     } = useCart();
+
+    const handleCheckout = () => {
+        if (isPending) return;
+
+        if (!session) {
+            toast.error("Please login to proceed with checkout.");
+            router.push("/login?callbackUrl=%2Fcheckout");
+            return;
+        }
+
+        router.push("/checkout");
+    };
 
     return (
         <main className="min-h-screen bg-[#faf9e9] px-4 py-10 sm:px-6 lg:px-8">
@@ -227,13 +245,15 @@ export default function CartPage() {
                                 </span>
                             </div>
 
-                            <Link
-                                href="/checkout"
-                                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#087B2B] px-5 py-4 font-bold text-white hover:bg-[#065F22]"
+                            <button
+                                type="button"
+                                onClick={handleCheckout}
+                                disabled={isPending}
+                                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#087B2B] px-5 py-4 font-bold text-white hover:bg-[#065F22] disabled:cursor-not-allowed disabled:opacity-60"
                             >
                                 Proceed to Checkout
                                 <ArrowRight size={19} />
-                            </Link>
+                            </button>
                         </aside>
                     </div>
                 )}
