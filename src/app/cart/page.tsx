@@ -1,6 +1,6 @@
-
 "use client";
 
+import { useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,8 +34,23 @@ export default function CartPage() {
         clearCart,
     } = useCart();
 
+    const isNonCustomer =
+        !!session && session.user.accountRole !== "USER";
+
+    // Prevent Admin and Store Manager from accessing Customer Cart.
+    useEffect(() => {
+        if (!isPending && isNonCustomer) {
+            router.replace("/dashboard");
+        }
+    }, [isPending, isNonCustomer, router]);
+
     const handleCheckout = () => {
         if (isPending) return;
+
+        if (session && session.user.accountRole !== "USER") {
+            router.replace("/dashboard");
+            return;
+        }
 
         if (!session) {
             toast.error("Please login to proceed with checkout.");
@@ -45,6 +60,16 @@ export default function CartPage() {
 
         router.push("/checkout");
     };
+
+    if (isPending || isNonCustomer) {
+        return (
+            <main className="flex min-h-screen items-center justify-center bg-[#faf9e9]">
+                <p className="text-sm font-medium text-[#0B4A20]">
+                    Loading...
+                </p>
+            </main>
+        );
+    }
 
     return (
         <main className="min-h-screen bg-[#faf9e9] px-4 py-10 sm:px-6 lg:px-8">
@@ -63,8 +88,11 @@ export default function CartPage() {
                             <h1 className="text-3xl font-bold text-[#16451f] sm:text-4xl">
                                 My Shopping Cart
                             </h1>
+
                             <p className="mt-2 text-sm text-gray-500">
-                                {totalItems} {totalItems === 1 ? "item" : "items"} in your cart
+                                {totalItems}{" "}
+                                {totalItems === 1 ? "item" : "items"} in your
+                                cart
                             </p>
                         </div>
 
@@ -146,13 +174,16 @@ export default function CartPage() {
                                                     </p>
 
                                                     <p className="mt-1 text-xs text-gray-400">
-                                                        {item.category} · {item.unit}
+                                                        {item.category} ·{" "}
+                                                        {item.unit}
                                                     </p>
                                                 </div>
 
                                                 <button
                                                     type="button"
-                                                    onClick={() => removeFromCart(item._id)}
+                                                    onClick={() =>
+                                                        removeFromCart(item._id)
+                                                    }
                                                     aria-label={`Remove ${item.name}`}
                                                     className="shrink-0 rounded-lg p-2 text-red-500 hover:bg-red-50"
                                                 >
@@ -163,12 +194,16 @@ export default function CartPage() {
                                             <div className="mt-auto grid grid-cols-1 items-center gap-4 pt-5 sm:grid-cols-[1fr_auto_1fr]">
                                                 <div>
                                                     <span className="font-bold text-[#087B2B]">
-                                                        {formatPrice(discountedPrice)}
+                                                        {formatPrice(
+                                                            discountedPrice
+                                                        )}
                                                     </span>
 
                                                     {item.discount > 0 && (
                                                         <span className="ml-2 text-sm text-gray-400 line-through">
-                                                            {formatPrice(item.price)}
+                                                            {formatPrice(
+                                                                item.price
+                                                            )}
                                                         </span>
                                                     )}
                                                 </div>
@@ -176,7 +211,11 @@ export default function CartPage() {
                                                 <div className="flex w-fit items-center gap-3 rounded-lg border border-[#e5e8d8] p-1">
                                                     <button
                                                         type="button"
-                                                        onClick={() => decreaseQuantity(item._id)}
+                                                        onClick={() =>
+                                                            decreaseQuantity(
+                                                                item._id
+                                                            )
+                                                        }
                                                         aria-label={`Decrease ${item.name} quantity`}
                                                         className="flex h-8 w-8 items-center justify-center rounded-md text-[#087B2B] hover:bg-[#e8f2cf]"
                                                     >
@@ -189,8 +228,15 @@ export default function CartPage() {
 
                                                     <button
                                                         type="button"
-                                                        onClick={() => increaseQuantity(item._id)}
-                                                        disabled={item.quantity >= item.stock}
+                                                        onClick={() =>
+                                                            increaseQuantity(
+                                                                item._id
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            item.quantity >=
+                                                            item.stock
+                                                        }
                                                         aria-label={`Increase ${item.name} quantity`}
                                                         className="flex h-8 w-8 items-center justify-center rounded-md text-[#087B2B] hover:bg-[#e8f2cf] disabled:cursor-not-allowed disabled:opacity-40"
                                                     >
@@ -199,13 +245,17 @@ export default function CartPage() {
                                                 </div>
 
                                                 <p className="text-left font-bold text-[#16451f] sm:text-right">
-                                                    {formatPrice(discountedPrice * item.quantity)}
+                                                    {formatPrice(
+                                                        discountedPrice *
+                                                            item.quantity
+                                                    )}
                                                 </p>
                                             </div>
 
                                             {item.quantity >= item.stock && (
                                                 <p className="mt-2 text-xs text-amber-600">
-                                                    Maximum available stock reached.
+                                                    Maximum available stock
+                                                    reached.
                                                 </p>
                                             )}
                                         </div>
@@ -222,6 +272,7 @@ export default function CartPage() {
                             <div className="mt-6 space-y-4 border-b border-gray-100 pb-5">
                                 <div className="flex justify-between text-sm text-gray-600">
                                     <span>Total Items</span>
+
                                     <span className="font-semibold text-[#16451f]">
                                         {totalItems}
                                     </span>
@@ -229,6 +280,7 @@ export default function CartPage() {
 
                                 <div className="flex justify-between text-sm text-gray-600">
                                     <span>Subtotal</span>
+
                                     <span className="font-semibold text-[#16451f]">
                                         {formatPrice(subtotal)}
                                     </span>

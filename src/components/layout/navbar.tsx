@@ -1,4 +1,3 @@
-
 "use client";
 
 import Link from "next/link";
@@ -44,6 +43,9 @@ export default function Navbar() {
 
     const user = session?.user;
 
+    // Guests and Customers can use the cart.
+    const isCustomer = !user || user.accountRole === "USER";
+
     const dashboardLabel =
         user?.accountRole === "ADMIN"
             ? "Admin Dashboard"
@@ -51,7 +53,6 @@ export default function Navbar() {
               ? "Store Manager Dashboard"
               : "My Dashboard";
 
-    // Close profile dropdown on outside click or Escape key
     useEffect(() => {
         if (!isProfileOpen) return;
 
@@ -131,7 +132,7 @@ export default function Navbar() {
 
             toast.success("Logged out successfully!");
 
-            router.push("/");
+            router.push("/login");
             router.refresh();
         } catch {
             toast.error("Logout failed. Please try again.");
@@ -213,19 +214,21 @@ export default function Navbar() {
 
                 {/* Desktop Actions */}
                 <div className="hidden items-center gap-5 md:flex">
-                    <Link
-                        href="/cart"
-                        aria-label={`Shopping cart with ${totalItems} items`}
-                        className="relative flex items-center justify-center text-[#315b35] transition-colors hover:text-[#0B4A20]"
-                    >
-                        <ShoppingCart size={23} />
+                    {isCustomer && (
+                        <Link
+                            href="/cart"
+                            aria-label={`Shopping cart with ${totalItems} items`}
+                            className="relative flex items-center justify-center text-[#315b35] transition-colors hover:text-[#0B4A20]"
+                        >
+                            <ShoppingCart size={23} />
 
-                        {totalItems > 0 && (
-                            <span className="absolute -right-2.5 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#0B4A20] px-1 text-[11px] font-semibold text-white">
-                                {totalItems > 99 ? "99+" : totalItems}
-                            </span>
-                        )}
-                    </Link>
+                            {totalItems > 0 && (
+                                <span className="absolute -right-2.5 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#0B4A20] px-1 text-[11px] font-semibold text-white">
+                                    {totalItems > 99 ? "99+" : totalItems}
+                                </span>
+                            )}
+                        </Link>
+                    )}
 
                     {isPending ? (
                         <div className="h-9 w-24 animate-pulse rounded-lg bg-[#e7e9df]" />
@@ -296,30 +299,35 @@ export default function Navbar() {
                                             {dashboardLabel}
                                         </Link>
 
-                                        <Link
-                                            href="/orders"
-                                            onClick={closeMenus}
-                                            className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
-                                        >
-                                            <ClipboardList size={17} />
-                                            My Orders
-                                        </Link>
+                                        {user.accountRole === "USER" && (
+                                            <>
+                                                <Link
+                                                    href="/orders"
+                                                    onClick={closeMenus}
+                                                    className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
+                                                >
+                                                    <ClipboardList size={17} />
+                                                    My Orders
+                                                </Link>
 
-                                        <Link
-                                            href="/cart"
-                                            onClick={closeMenus}
-                                            className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
-                                        >
-                                            <span className="flex items-center gap-2">
-                                                <ShoppingCart size={17} />
-                                                My Cart
-                                            </span>
-                                            {totalItems > 0 && (
-                                                <span className="rounded-full bg-[#e8f2cf] px-2 py-0.5 text-xs font-semibold text-[#0B4A20]">
-                                                    {totalItems}
-                                                </span>
-                                            )}
-                                        </Link>
+                                                <Link
+                                                    href="/cart"
+                                                    onClick={closeMenus}
+                                                    className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm text-[#315b35] transition-colors hover:bg-[#edf2e9]"
+                                                >
+                                                    <span className="flex items-center gap-2">
+                                                        <ShoppingCart size={17} />
+                                                        My Cart
+                                                    </span>
+
+                                                    {totalItems > 0 && (
+                                                        <span className="rounded-full bg-[#e8f2cf] px-2 py-0.5 text-xs font-semibold text-[#0B4A20]">
+                                                            {totalItems}
+                                                        </span>
+                                                    )}
+                                                </Link>
+                                            </>
+                                        )}
 
                                         <Link
                                             href="/profile"
@@ -457,27 +465,31 @@ export default function Navbar() {
                                         </Link>
                                     </motion.div>
 
-                                    <motion.div variants={itemVariants}>
-                                        <Link
-                                            href="/orders"
-                                            onClick={closeMenus}
-                                            className="flex items-center gap-2 text-[15px] text-[#315b35]"
-                                        >
-                                            <ClipboardList size={18} />
-                                            My Orders
-                                        </Link>
-                                    </motion.div>
+                                    {user.accountRole === "USER" && (
+                                        <>
+                                            <motion.div variants={itemVariants}>
+                                                <Link
+                                                    href="/orders"
+                                                    onClick={closeMenus}
+                                                    className="flex items-center gap-2 text-[15px] text-[#315b35]"
+                                                >
+                                                    <ClipboardList size={18} />
+                                                    My Orders
+                                                </Link>
+                                            </motion.div>
 
-                                    <motion.div variants={itemVariants}>
-                                        <Link
-                                            href="/cart"
-                                            onClick={closeMenus}
-                                            className="flex items-center gap-2 text-[15px] text-[#315b35]"
-                                        >
-                                            <ShoppingCart size={18} />
-                                            My Cart ({totalItems})
-                                        </Link>
-                                    </motion.div>
+                                            <motion.div variants={itemVariants}>
+                                                <Link
+                                                    href="/cart"
+                                                    onClick={closeMenus}
+                                                    className="flex items-center gap-2 text-[15px] text-[#315b35]"
+                                                >
+                                                    <ShoppingCart size={18} />
+                                                    My Cart ({totalItems})
+                                                </Link>
+                                            </motion.div>
+                                        </>
+                                    )}
 
                                     <motion.div variants={itemVariants}>
                                         <Link

@@ -1,4 +1,3 @@
-
 import path from "node:path";
 import type { NextConfig } from "next";
 
@@ -15,6 +14,11 @@ const nextConfig: NextConfig = {
             {
                 protocol: "https",
                 hostname: "images.unsplash.com",
+            },
+            {
+                protocol: "https",
+                hostname: "res.cloudinary.com",
+                pathname: "/**",
             },
         ],
     },
