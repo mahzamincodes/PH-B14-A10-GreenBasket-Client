@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { motion } from "motion/react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
+const DELIVERY_CHARGE = 60;
 
 const formatPrice = (amount: number) => `৳${amount.toFixed(2)}`;
 
@@ -30,6 +31,20 @@ export default function CheckoutPage() {
     });
 
     const [loading, setLoading] = useState(false);
+
+    // Original subtotal before product discounts
+    const originalSubtotal = cartItems.reduce(
+        (total, item) => total + item.price * item.quantity,
+        0
+    );
+
+    // CartProvider subtotal already includes product discounts
+    const discountAmount = originalSubtotal - subtotal;
+
+    const deliveryCharge =
+        cartItems.length > 0 ? DELIVERY_CHARGE : 0;
+
+    const finalTotal = subtotal + deliveryCharge;
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -284,17 +299,31 @@ export default function CheckoutPage() {
                                 <div className="flex justify-between text-sm text-gray-600">
                                     <span>Subtotal</span>
                                     <span className="font-semibold text-[#16451f]">
-                                        {formatPrice(subtotal)}
+                                        {formatPrice(originalSubtotal)}
+                                    </span>
+                                </div>
+
+                                <div className="flex justify-between text-sm text-gray-600">
+                                    <span>Discount</span>
+                                    <span className="font-semibold text-[#087B2B]">
+                                        -{formatPrice(discountAmount)}
+                                    </span>
+                                </div>
+
+                                <div className="flex justify-between text-sm text-gray-600">
+                                    <span>Delivery Charge</span>
+                                    <span className="font-semibold text-[#16451f]">
+                                        {formatPrice(deliveryCharge)}
                                     </span>
                                 </div>
                             </div>
 
                             <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-5">
                                 <span className="font-bold text-[#16451f]">
-                                    Total
+                                    Final Payable
                                 </span>
                                 <span className="text-2xl font-bold text-[#087B2B]">
-                                    {formatPrice(subtotal)}
+                                    {formatPrice(finalTotal)}
                                 </span>
                             </div>
 

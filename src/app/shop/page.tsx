@@ -93,6 +93,10 @@ function ShopContent() {
     const [error, setError] = useState("");
     const [loadedKey, setLoadedKey] = useState("");
 
+    const [categoryError, setCategoryError] = useState("");
+    const [categoryLoading, setCategoryLoading] = useState(true);
+    const [categoryRetry, setCategoryRetry] = useState(0);
+
     // Sync filters when browser URL changes
     useEffect(() => {
         const currentParams = searchParams.toString();
@@ -165,6 +169,9 @@ function ShopContent() {
         const controller = new AbortController();
 
         async function loadCategories() {
+            setCategoryLoading(true);
+            setCategoryError("");
+
             try {
                 if (!API_URL) {
                     throw new Error("API URL is not configured.");
@@ -190,6 +197,14 @@ function ShopContent() {
                     err.name !== "AbortError"
                 ) {
                     console.error("Category loading error:", err);
+
+                    setCategoryError(
+                        err.message || "Unable to load categories."
+                    );
+                }
+            } finally {
+                if (!controller.signal.aborted) {
+                    setCategoryLoading(false);
                 }
             }
         }
@@ -197,7 +212,7 @@ function ShopContent() {
         loadCategories();
 
         return () => controller.abort();
-    }, []);
+    }, [categoryRetry]);
 
     // Fetch products
     useEffect(() => {
@@ -490,6 +505,41 @@ function ShopContent() {
                                     </option>
                                 ))}
                             </select>
+
+                            {categoryLoading && (
+                                <p className="mt-2 text-xs text-[#737b70]">
+                                    Loading categories...
+                                </p>
+                            )}
+
+                            {categoryError && (
+                                <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3">
+                                    <p className="text-xs leading-5 text-red-600">
+                                        {categoryError}
+                                    </p>
+
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setCategoryRetry(
+                                                (current) => current + 1
+                                            )
+                                        }
+                                        disabled={categoryLoading}
+                                        className="mt-2 inline-flex items-center gap-2 text-xs font-semibold text-[#087B2B] hover:underline disabled:opacity-50"
+                                    >
+                                        <RefreshCw
+                                            size={13}
+                                            className={
+                                                categoryLoading
+                                                    ? "animate-spin"
+                                                    : ""
+                                            }
+                                        />
+                                        Try Again
+                                    </button>
+                                </div>
+                            )}
                         </div>
 
                         <div className="mb-6">
