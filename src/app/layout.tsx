@@ -1,4 +1,3 @@
-
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -6,6 +5,7 @@ import Navbar from "@/components/layout/navbar";
 import Footer from "@/components/layout/footer";
 import { CartProvider } from "@/providers/CartProvider";
 import { Toaster } from "sonner";
+import AIAssistantWidget from "@/components/ai-assistant/AIAssistantWidget";
 
 const geistSans = Geist({
     variable: "--font-geist-sans",
@@ -33,6 +33,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                     <Navbar />
                     {children}
                     <Footer />
+
+                    <AIAssistantWidget />
                 </CartProvider>
 
                 <Toaster position="top-right" richColors closeButton />

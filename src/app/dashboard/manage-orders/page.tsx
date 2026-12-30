@@ -99,6 +99,13 @@ const paymentStyles: Record<PaymentStatus, string> = {
     EXPIRED: "bg-gray-100 text-gray-700",
 };
 
+const fadeUp = {
+    initial: { opacity: 0, y: 20 },
+    whileInView: { opacity: 1, y: 0 },
+    viewport: { once: true, amount: 0.1 },
+    transition: { duration: 0.45 },
+};
+
 export default function ManageOrdersPage() {
     const router = useRouter();
     const { data: session, isPending } = useSession();
@@ -106,46 +113,63 @@ export default function ManageOrdersPage() {
     const [orders, setOrders] = useState<ManagerOrder[]>([]);
     const [storeName, setStoreName] = useState("");
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
     const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
     const [updatingOrder, setUpdatingOrder] = useState<string | null>(null);
 
-    const loadOrders = useCallback(async (signal?: AbortSignal) => {
-        try {
-            setLoading(true);
-            setError("");
+    const loadOrders = useCallback(
+        async (signal?: AbortSignal, isRefresh = false) => {
+            try {
+                if (isRefresh) {
+                    setRefreshing(true);
+                } else {
+                    setLoading(true);
+                }
 
-            const response = await fetch(`${API_URL}/api/manager/orders`, {
-                method: "GET",
-                credentials: "include",
-                cache: "no-store",
-                signal,
-            });
+                setError("");
 
-            const result = await response.json();
+                const response = await fetch(`${API_URL}/api/manager/orders`, {
+                    method: "GET",
+                    credentials: "include",
+                    cache: "no-store",
+                    signal,
+                });
 
-            if (!response.ok) {
-                throw new Error(result.message || "Failed to load orders");
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.message || "Failed to load orders");
+                }
+
+                setOrders(Array.isArray(result.data) ? result.data : []);
+                setStoreName(result.storeName || "");
+            } catch (err) {
+                if (err instanceof Error && err.name === "AbortError") {
+                    return;
+                }
+
+                const message =
+                    err instanceof Error ? err.message : "Something went wrong";
+
+                setError(message);
+
+                if (isRefresh) {
+                    toast.error(message);
+                }
+            } finally {
+                if (!signal?.aborted) {
+                    if (isRefresh) {
+                        setRefreshing(false);
+                    } else {
+                        setLoading(false);
+                    }
+                }
             }
-
-            setOrders(Array.isArray(result.data) ? result.data : []);
-            setStoreName(result.storeName || "");
-        } catch (err) {
-            if (err instanceof Error && err.name === "AbortError") {
-                return;
-            }
-
-            const message =
-                err instanceof Error ? err.message : "Something went wrong";
-
-            setError(message);
-        } finally {
-            if (!signal?.aborted) {
-                setLoading(false);
-            }
-        }
-    }, []);
+        },
+        [],
+    );
 
     useEffect(() => {
         if (isPending) return;
@@ -254,7 +278,7 @@ export default function ManageOrdersPage() {
 
     if (isPending || loading) {
         return (
-            <div className="flex min-h-100 items-center justify-center">
+            <div className="flex min-h-100 items-center justify-center bg-[#FAF9E9]">
                 <div className="flex flex-col items-center gap-3">
                     <RefreshCw className="h-8 w-8 animate-spin text-[#087B2B]" />
                     <p className="text-sm font-medium text-gray-500">
@@ -269,20 +293,58 @@ export default function ManageOrdersPage() {
         return null;
     }
 
+    const summaryCards = [
+        {
+            label: "Total Orders",
+            value: summary.total,
+            icon: Package,
+            color: "text-[#087B2B]",
+            bg: "bg-[#e8f2cf]",
+        },
+        {
+            label: "Pending",
+            value: summary.pending,
+            icon: Clock3,
+            color: "text-yellow-700",
+            bg: "bg-yellow-100",
+        },
+        {
+            label: "Processing",
+            value: summary.processing,
+            icon: Truck,
+            color: "text-blue-700",
+            bg: "bg-blue-100",
+        },
+        {
+            label: "Delivered",
+            value: summary.delivered,
+            icon: CheckCircle2,
+            color: "text-green-700",
+            bg: "bg-green-100",
+        },
+    ];
+
     return (
         <main className="min-h-screen bg-[#FAF9E9] px-4 py-8 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-7xl">
                 {/* Header */}
-                <div className="mb-8">
-                    <button
+                <motion.div
+                    initial={{ opacity: 0, y: 18 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5 }}
+                    className="mb-8"
+                >
+                    <motion.button
+                        whileHover={{ x: -3 }}
+                        whileTap={{ scale: 0.97 }}
                         onClick={() => router.push("/dashboard")}
-                        className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-[#087B2B] transition hover:text-[#0B4A20]"
+                        className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-[#087B2B] transition-colors hover:text-[#0B4A20]"
                     >
                         <ArrowLeft size={17} />
                         Back to Dashboard
-                    </button>
+                    </motion.button>
 
-                    <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                    <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
                         <div>
                             <p className="mb-2 text-xs font-bold tracking-[0.2em] text-[#83A66C] uppercase">
                                 Store Management
@@ -292,88 +354,84 @@ export default function ManageOrdersPage() {
                                 Manage Orders
                             </h1>
 
-                            <p className="mt-2 text-sm text-gray-600">
+                            <p className="mt-2 text-sm leading-6 text-gray-600">
                                 View and manage incoming orders from your
                                 assigned store.
                             </p>
 
                             {storeName && (
-                                <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#e8f2cf] px-4 py-2 text-sm font-semibold text-[#087B2B]">
+                                <motion.p
+                                    initial={{ opacity: 0, scale: 0.95 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    transition={{ delay: 0.2 }}
+                                    className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#e8f2cf] px-4 py-2 text-sm font-semibold text-[#087B2B]"
+                                >
                                     <ShoppingBag size={15} />
                                     {storeName}
-                                </p>
+                                </motion.p>
                             )}
                         </div>
 
-                        <button
-                            onClick={() => void loadOrders()}
-                            disabled={loading}
-                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#087B2B]/20 bg-white px-5 py-3 text-sm font-semibold text-[#087B2B] shadow-sm transition hover:bg-[#e8f2cf] disabled:opacity-50"
+                        <motion.button
+                            whileHover={{ y: -2, scale: 1.02 }}
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() => void loadOrders(undefined, true)}
+                            disabled={refreshing}
+                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#087B2B]/20 bg-white px-5 py-3 text-sm font-semibold text-[#087B2B] shadow-sm transition-all duration-300 hover:border-[#087B2B]/40 hover:bg-[#e8f2cf] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-70"
                         >
-                            <RefreshCw size={16} />
-                            Refresh Orders
-                        </button>
+                            <RefreshCw
+                                size={16}
+                                className={
+                                    refreshing
+                                        ? "animate-spin"
+                                        : "transition-transform duration-300 group-hover:rotate-180"
+                                }
+                            />
+                            {refreshing ? "Refreshing..." : "Refresh Orders"}
+                        </motion.button>
                     </div>
-                </div>
+                </motion.div>
 
                 {/* Error */}
                 {error && (
-                    <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 sm:flex-row sm:items-center sm:justify-between">
+                    <motion.div
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="mb-6 flex flex-col gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 sm:flex-row sm:items-center sm:justify-between"
+                    >
                         <div className="flex items-center gap-3 text-red-700">
                             <AlertCircle size={21} />
                             <p className="text-sm font-medium">{error}</p>
                         </div>
 
-                        <button
-                            onClick={() => void loadOrders()}
-                            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+                        <motion.button
+                            whileHover={{ scale: 1.03 }}
+                            whileTap={{ scale: 0.97 }}
+                            onClick={() => void loadOrders(undefined, true)}
+                            disabled={refreshing}
+                            className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-red-700 disabled:opacity-60"
                         >
                             Try Again
-                        </button>
-                    </div>
+                        </motion.button>
+                    </motion.div>
                 )}
 
-                {/* Summary */}
+                {/* Summary Cards */}
                 <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-                    {[
-                        {
-                            label: "Total Orders",
-                            value: summary.total,
-                            icon: Package,
-                            color: "text-[#087B2B]",
-                            bg: "bg-[#e8f2cf]",
-                        },
-                        {
-                            label: "Pending",
-                            value: summary.pending,
-                            icon: Clock3,
-                            color: "text-yellow-700",
-                            bg: "bg-yellow-100",
-                        },
-                        {
-                            label: "Processing",
-                            value: summary.processing,
-                            icon: Truck,
-                            color: "text-blue-700",
-                            bg: "bg-blue-100",
-                        },
-                        {
-                            label: "Delivered",
-                            value: summary.delivered,
-                            icon: CheckCircle2,
-                            color: "text-green-700",
-                            bg: "bg-green-100",
-                        },
-                    ].map((item, index) => {
+                    {summaryCards.map((item, index) => {
                         const Icon = item.icon;
 
                         return (
                             <motion.div
                                 key={item.label}
-                                initial={{ opacity: 0, y: 12 }}
+                                initial={{ opacity: 0, y: 18 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: index * 0.06 }}
-                                className="rounded-2xl border border-[#e5e5d6] bg-white p-5 shadow-sm"
+                                transition={{
+                                    delay: index * 0.08,
+                                    duration: 0.4,
+                                }}
+                                whileHover={{ y: -5 }}
+                                className="group rounded-2xl border border-[#e5e5d6] bg-white p-5 shadow-sm transition-all duration-300 hover:border-[#087B2B]/20 hover:shadow-lg"
                             >
                                 <div className="flex items-center justify-between gap-2">
                                     <div>
@@ -381,13 +439,18 @@ export default function ManageOrdersPage() {
                                             {item.label}
                                         </p>
 
-                                        <p className="mt-2 text-2xl font-bold text-[#123c25]">
+                                        <motion.p
+                                            key={item.value}
+                                            initial={{ opacity: 0.5, y: 5 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            className="mt-2 text-2xl font-bold text-[#123c25]"
+                                        >
                                             {item.value}
-                                        </p>
+                                        </motion.p>
                                     </div>
 
                                     <div
-                                        className={`flex h-11 w-11 items-center justify-center rounded-xl ${item.bg} ${item.color}`}
+                                        className={`flex h-11 w-11 items-center justify-center rounded-xl transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110 ${item.bg} ${item.color}`}
                                     >
                                         <Icon size={21} />
                                     </div>
@@ -398,7 +461,11 @@ export default function ManageOrdersPage() {
                 </div>
 
                 {/* Orders Section */}
-                <section className="overflow-hidden rounded-2xl border border-[#e5e5d6] bg-white shadow-sm">
+                <motion.section
+                    {...fadeUp}
+                    className="overflow-hidden rounded-2xl border border-[#e5e5d6] bg-white shadow-sm transition-shadow duration-300 hover:shadow-md"
+                >
+                    {/* Section Header */}
                     <div className="border-b border-gray-100 p-5 sm:p-6">
                         <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                             <div>
@@ -416,11 +483,12 @@ export default function ManageOrdersPage() {
                             </div>
                         </div>
 
+                        {/* Search and Filter */}
                         <div className="flex flex-col gap-3 md:flex-row">
-                            <div className="relative flex-1">
+                            <div className="group relative flex-1">
                                 <Search
                                     size={18}
-                                    className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400"
+                                    className="absolute top-1/2 left-4 -translate-y-1/2 text-gray-400 transition-colors group-focus-within:text-[#087B2B]"
                                 />
 
                                 <input
@@ -430,11 +498,11 @@ export default function ManageOrdersPage() {
                                         setSearch(event.target.value)
                                     }
                                     placeholder="Search order number, customer or product..."
-                                    className="w-full rounded-xl border border-gray-200 bg-[#FAF9E9]/50 py-3 pr-4 pl-11 text-sm text-[#123c25] outline-none transition focus:border-[#087B2B]"
+                                    className="w-full rounded-xl border border-gray-200 bg-[#FAF9E9]/50 py-3 pr-4 pl-11 text-sm text-[#123c25] outline-none transition-all duration-300 placeholder:text-gray-400 focus:border-[#087B2B] focus:bg-white focus:ring-4 focus:ring-[#087B2B]/10"
                                 />
                             </div>
 
-                            <div className="relative md:w-52">
+                            <div className="group relative md:w-52">
                                 <select
                                     value={statusFilter}
                                     onChange={(event) =>
@@ -442,7 +510,7 @@ export default function ManageOrdersPage() {
                                             event.target.value as StatusFilter,
                                         )
                                     }
-                                    className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-4 py-3 pr-10 text-sm font-medium text-gray-700 outline-none focus:border-[#087B2B]"
+                                    className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-4 py-3 pr-10 text-sm font-medium text-gray-700 outline-none transition-all duration-300 focus:border-[#087B2B] focus:ring-4 focus:ring-[#087B2B]/10"
                                 >
                                     <option value="ALL">All Status</option>
                                     <option value="PENDING">Pending</option>
@@ -455,7 +523,7 @@ export default function ManageOrdersPage() {
 
                                 <ChevronDown
                                     size={17}
-                                    className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-gray-500"
+                                    className="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2 text-gray-500 transition-transform duration-300 group-focus-within:rotate-180"
                                 />
                             </div>
                         </div>
@@ -463,10 +531,22 @@ export default function ManageOrdersPage() {
 
                     {/* Empty State */}
                     {!error && filteredOrders.length === 0 && (
-                        <div className="px-5 py-16 text-center">
-                            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#e8f2cf] text-[#087B2B]">
+                        <motion.div
+                            initial={{ opacity: 0, y: 12 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="px-5 py-16 text-center"
+                        >
+                            <motion.div
+                                animate={{ y: [0, -5, 0] }}
+                                transition={{
+                                    duration: 2.5,
+                                    repeat: Infinity,
+                                    ease: "easeInOut",
+                                }}
+                                className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-[#e8f2cf] text-[#087B2B]"
+                            >
                                 <Package size={30} />
-                            </div>
+                            </motion.div>
 
                             <h3 className="font-serif text-xl font-bold text-[#123c25]">
                                 {orders.length === 0
@@ -474,12 +554,12 @@ export default function ManageOrdersPage() {
                                     : "No Matching Orders"}
                             </h3>
 
-                            <p className="mx-auto mt-2 max-w-md text-sm text-gray-500">
+                            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-gray-500">
                                 {orders.length === 0
                                     ? "Orders containing products from your assigned store will appear here."
                                     : "Try changing your search or order status filter."}
                             </p>
-                        </div>
+                        </motion.div>
                     )}
 
                     {/* Order Cards */}
@@ -487,12 +567,14 @@ export default function ManageOrdersPage() {
                         {filteredOrders.map((order, index) => (
                             <motion.article
                                 key={order._id}
-                                initial={{ opacity: 0, y: 10 }}
+                                initial={{ opacity: 0, y: 14 }}
                                 animate={{ opacity: 1, y: 0 }}
                                 transition={{
-                                    delay: Math.min(index * 0.04, 0.3),
+                                    delay: Math.min(index * 0.05, 0.3),
+                                    duration: 0.4,
                                 }}
-                                className="p-5 sm:p-6"
+                                whileHover={{ backgroundColor: "#faf9e966" }}
+                                className="p-5 transition-colors duration-300 sm:p-6"
                             >
                                 {/* Order Header */}
                                 <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
@@ -527,7 +609,10 @@ export default function ManageOrdersPage() {
                                         </p>
                                     </div>
 
-                                    <div className="rounded-xl bg-[#FAF9E9] px-4 py-3 lg:text-right">
+                                    <motion.div
+                                        whileHover={{ scale: 1.03 }}
+                                        className="rounded-xl bg-[#FAF9E9] px-4 py-3 transition-colors duration-300 hover:bg-[#e8f2cf] lg:text-right"
+                                    >
                                         <p className="text-xs text-gray-500">
                                             Your Store Subtotal
                                         </p>
@@ -537,11 +622,11 @@ export default function ManageOrdersPage() {
                                                 order.storeSubtotal,
                                             )}
                                         </p>
-                                    </div>
+                                    </motion.div>
                                 </div>
 
                                 {/* Customer Details */}
-                                <div className="mt-5 grid gap-4 rounded-xl border border-gray-100 bg-gray-50/70 p-4 sm:grid-cols-2">
+                                <div className="mt-5 grid gap-4 rounded-xl border border-gray-100 bg-gray-50/70 p-4 transition-colors duration-300 hover:border-[#087B2B]/15 hover:bg-[#FAF9E9]/50 sm:grid-cols-2">
                                     <div>
                                         <p className="mb-2 text-xs font-bold tracking-wide text-gray-500 uppercase">
                                             Customer Information
@@ -598,9 +683,10 @@ export default function ManageOrdersPage() {
 
                                     <div className="space-y-3">
                                         {order.items.map((item, itemIndex) => (
-                                            <div
+                                            <motion.div
                                                 key={`${item.productId}-${itemIndex}`}
-                                                className="flex items-center gap-3 rounded-xl border border-gray-100 p-3"
+                                                whileHover={{ x: 3 }}
+                                                className="flex items-center gap-3 rounded-xl border border-gray-100 p-3 transition-all duration-300 hover:border-[#087B2B]/20 hover:bg-[#FAF9E9]/60 hover:shadow-sm"
                                             >
                                                 <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#FAF9E9]">
                                                     {item.image ? (
@@ -609,7 +695,7 @@ export default function ManageOrdersPage() {
                                                             alt={item.name}
                                                             width={64}
                                                             height={64}
-                                                            className="h-full w-full object-cover"
+                                                            className="h-full w-full object-cover transition-transform duration-500 hover:scale-110"
                                                         />
                                                     ) : (
                                                         <Package
@@ -632,8 +718,7 @@ export default function ManageOrdersPage() {
                                                     </p>
 
                                                     <p className="mt-1 text-xs text-gray-500">
-                                                        Quantity:{" "}
-                                                        {item.quantity}
+                                                        Quantity: {item.quantity}
                                                     </p>
                                                 </div>
 
@@ -642,7 +727,7 @@ export default function ManageOrdersPage() {
                                                         item.subtotal,
                                                     )}
                                                 </p>
-                                            </div>
+                                            </motion.div>
                                         ))}
                                     </div>
                                 </div>
@@ -669,7 +754,12 @@ export default function ManageOrdersPage() {
                                     <div className="flex flex-wrap items-center gap-2">
                                         {order.status === "PENDING" &&
                                             order.canUpdateStatus && (
-                                                <button
+                                                <motion.button
+                                                    whileHover={{
+                                                        y: -2,
+                                                        scale: 1.02,
+                                                    }}
+                                                    whileTap={{ scale: 0.97 }}
                                                     onClick={() =>
                                                         void updateOrderStatus(
                                                             order,
@@ -680,19 +770,25 @@ export default function ManageOrdersPage() {
                                                         updatingOrder ===
                                                         order._id
                                                     }
-                                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white transition-all duration-300 hover:bg-blue-700 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     <Truck size={15} />
 
-                                                    {updatingOrder === order._id
+                                                    {updatingOrder ===
+                                                    order._id
                                                         ? "Updating..."
                                                         : "Start Processing"}
-                                                </button>
+                                                </motion.button>
                                             )}
 
                                         {order.status === "PROCESSING" &&
                                             order.canUpdateStatus && (
-                                                <button
+                                                <motion.button
+                                                    whileHover={{
+                                                        y: -2,
+                                                        scale: 1.02,
+                                                    }}
+                                                    whileTap={{ scale: 0.97 }}
                                                     onClick={() =>
                                                         void updateOrderStatus(
                                                             order,
@@ -703,14 +799,15 @@ export default function ManageOrdersPage() {
                                                         updatingOrder ===
                                                         order._id
                                                     }
-                                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#087B2B] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#0B4A20] disabled:cursor-not-allowed disabled:opacity-50"
+                                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#087B2B] px-4 py-2.5 text-xs font-bold text-white transition-all duration-300 hover:bg-[#0B4A20] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
                                                 >
                                                     <CheckCircle2 size={15} />
 
-                                                    {updatingOrder === order._id
+                                                    {updatingOrder ===
+                                                    order._id
                                                         ? "Updating..."
                                                         : "Mark as Delivered"}
-                                                </button>
+                                                </motion.button>
                                             )}
 
                                         {order.paymentStatus !== "PAID" &&
@@ -738,7 +835,7 @@ export default function ManageOrdersPage() {
                             </motion.article>
                         ))}
                     </div>
-                </section>
+                </motion.section>
             </div>
         </main>
     );

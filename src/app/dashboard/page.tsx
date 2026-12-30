@@ -22,6 +22,8 @@ import {
     Boxes,
     AlertTriangle,
     TrendingUp,
+    CreditCard,
+    RefreshCw,
 } from "lucide-react";
 
 interface Order {
@@ -85,6 +87,19 @@ interface ManagerDashboardData {
     totalSales: number;
 }
 
+interface Transaction {
+    id: string;
+    transactionId: string;
+    orderNumber: string;
+    customerName: string;
+    customerEmail: string;
+    amount: number;
+    currency: string;
+    paymentStatus: "PAID" | "PENDING" | "FAILED" | "EXPIRED";
+    paymentMethod: string;
+    createdAt: string | null;
+}
+
 const fadeUp = {
     initial: { opacity: 0, y: 20 },
     whileInView: { opacity: 1, y: 0 },
@@ -115,6 +130,13 @@ export default function DashboardPage() {
     const [assigningManager, setAssigningManager] = useState<string | null>(
         null,
     );
+
+    // Admin Transactions
+    const [transactions, setTransactions] = useState<Transaction[]>([]);
+    const [transactionFilter, setTransactionFilter] = useState("ALL");
+    const [transactionLoading, setTransactionLoading] = useState(false);
+    const [transactionError, setTransactionError] = useState("");
+    const [transactionRefreshKey, setTransactionRefreshKey] = useState(0);
 
     // Store Manager Dashboard
     const [managerData, setManagerData] = useState<ManagerDashboardData | null>(
@@ -218,6 +240,7 @@ export default function DashboardPage() {
                     {
                         method: "GET",
                         credentials: "include",
+                        cache: "no-store",
                         signal: controller.signal,
                     },
                 );
@@ -342,6 +365,58 @@ export default function DashboardPage() {
 
         return () => controller.abort();
     }, [session]);
+
+    // Admin Transactions API
+    useEffect(() => {
+        if (!session || session.user.accountRole !== "ADMIN") return;
+
+        const controller = new AbortController();
+
+        const fetchTransactions = async () => {
+            try {
+                setTransactionLoading(true);
+                setTransactionError("");
+
+                const response = await fetch(
+                    `${process.env.NEXT_PUBLIC_API_URL}/api/admin/transactions?status=${transactionFilter}`,
+                    {
+                        method: "GET",
+                        credentials: "include",
+                        cache: "no-store",
+                        signal: controller.signal,
+                    },
+                );
+
+                const result = await response.json();
+
+                if (!response.ok || !result.success) {
+                    throw new Error(
+                        result.message || "Failed to load transactions",
+                    );
+                }
+
+                setTransactions(result.data ?? []);
+            } catch (err) {
+                if (err instanceof Error && err.name === "AbortError") {
+                    return;
+                }
+
+                setTransactionError(
+                    err instanceof Error
+                        ? err.message
+                        : "Failed to load transactions",
+                );
+            } finally {
+                if (!controller.signal.aborted) {
+                    setTransactionLoading(false);
+                }
+            }
+        };
+
+        fetchTransactions();
+
+        return () => controller.abort();
+    }, [session, transactionFilter, transactionRefreshKey]);
 
     // Store Manager Dashboard API
     useEffect(() => {
@@ -581,6 +656,19 @@ export default function DashboardPage() {
         }
     };
 
+    const getPaymentStatusStyle = (status: Transaction["paymentStatus"]) => {
+        switch (status) {
+            case "PAID":
+                return "bg-emerald-50 text-emerald-700";
+            case "FAILED":
+                return "bg-rose-50 text-rose-700";
+            case "EXPIRED":
+                return "bg-slate-100 text-slate-600";
+            default:
+                return "bg-amber-50 text-amber-700";
+        }
+    };
+
     const adminStatCards = adminData
         ? [
               {
@@ -638,7 +726,7 @@ export default function DashboardPage() {
                       adminData.stats.totalRevenue === null
                           ? "N/A"
                           : `৳${adminData.stats.totalRevenue.toLocaleString()}`,
-                  icon: Package,
+                  icon: TrendingUp,
                   color: "text-emerald-700",
                   bg: "bg-emerald-50",
               },
@@ -816,13 +904,6 @@ export default function DashboardPage() {
                                         );
                                     })}
                                 </div>
-
-                                {adminData.stats.totalRevenue === null && (
-                                    <p className="mt-5 rounded-xl border border-[#e8e8d5] bg-white px-5 py-4 text-sm text-[#737b70]">
-                                        Revenue information will be available
-                                        after payment data is implemented.
-                                    </p>
-                                )}
 
                                 {/* Manage Store Managers */}
                                 <motion.section {...fadeUp} className="mt-10">
@@ -1072,6 +1153,267 @@ export default function DashboardPage() {
                                         )}
                                     </div>
                                 </motion.section>
+
+                                {/* Manage Transactions */}
+                                <motion.section
+                                    {...fadeUp}
+                                    className="mt-10"
+                                >
+                                    <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                                        <div>
+                                            <div className="flex items-center gap-3">
+                                                <span className="flex size-10 items-center justify-center rounded-xl bg-[#e9f0e5] text-[#285637]">
+                                                    <CreditCard size={21} />
+                                                </span>
+
+                                                <h2 className="font-serif text-2xl font-bold text-[#173d25]">
+                                                    Manage Transactions
+                                                </h2>
+                                            </div>
+
+                                            <p className="mt-2 text-sm text-[#92998c]">
+                                                Review payment records and
+                                                monitor customer transactions.
+                                            </p>
+                                        </div>
+
+                                        <div className="flex flex-wrap items-center gap-3">
+                                            <span className="rounded-full bg-white px-4 py-2 text-sm font-semibold text-[#53745a] shadow-sm">
+                                                {transactions.length} Records
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setTransactionRefreshKey(
+                                                        (previous) => previous + 1,
+                                                    )
+                                                }
+                                                disabled={transactionLoading}
+                                                className="flex items-center gap-2 rounded-lg border border-[#dce4d5] bg-white px-4 py-2.5 text-sm font-semibold text-[#285637] transition hover:bg-[#f3f3e7] disabled:opacity-50"
+                                            >
+                                                <RefreshCw
+                                                    size={16}
+                                                    className={
+                                                        transactionLoading
+                                                            ? "animate-spin"
+                                                            : ""
+                                                    }
+                                                />
+                                                Refresh
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="overflow-hidden rounded-2xl border border-[#e8e8d5] bg-white shadow-sm">
+                                        <div className="flex flex-col gap-4 border-b border-[#eeeeDF] p-5 sm:flex-row sm:items-center sm:justify-between">
+                                            <div>
+                                                <h3 className="font-semibold text-[#173d25]">
+                                                    Payment History
+                                                </h3>
+
+                                                <p className="mt-1 text-xs text-[#92998c]">
+                                                    Filter transactions by
+                                                    payment status.
+                                                </p>
+                                            </div>
+
+                                            <div className="flex items-center gap-3">
+                                                <label
+                                                    htmlFor="transaction-status"
+                                                    className="text-sm font-medium text-[#737b70]"
+                                                >
+                                                    Status:
+                                                </label>
+
+                                                <select
+                                                    id="transaction-status"
+                                                    value={transactionFilter}
+                                                    onChange={(event) =>
+                                                        setTransactionFilter(
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    className="w-full min-w-35 rounded-lg border border-[#dce4d5] bg-white px-3 py-2.5 text-sm text-[#173d25] outline-none transition focus:border-[#087b2b] sm:w-auto"
+                                                >
+                                                    <option value="ALL">
+                                                        All Transactions
+                                                    </option>
+                                                    <option value="PAID">
+                                                        Paid
+                                                    </option>
+                                                    <option value="PENDING">
+                                                        Pending
+                                                    </option>
+                                                    <option value="FAILED">
+                                                        Failed
+                                                    </option>
+                                                    <option value="EXPIRED">
+                                                        Expired
+                                                    </option>
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        {transactionLoading ? (
+                                            <div className="space-y-4 p-6">
+                                                {Array.from({
+                                                    length: 4,
+                                                }).map((_, index) => (
+                                                    <div
+                                                        key={index}
+                                                        className="h-16 animate-pulse rounded-xl bg-[#f3f3e7]"
+                                                    />
+                                                ))}
+                                            </div>
+                                        ) : transactionError ? (
+                                            <div className="px-5 py-12 text-center">
+                                                <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                                                    <AlertTriangle size={25} />
+                                                </span>
+
+                                                <p className="mt-4 font-semibold text-[#173d25]">
+                                                    Unable to Load Transactions
+                                                </p>
+
+                                                <p className="mt-2 text-sm text-red-600">
+                                                    {transactionError}
+                                                </p>
+
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setTransactionRefreshKey(
+                                                            (previous) => previous + 1,
+                                                        )
+                                                    }
+                                                    className="mt-5 rounded-lg bg-[#087d2c] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#075f25]"
+                                                >
+                                                    Try Again
+                                                </button>
+                                            </div>
+                                        ) : transactions.length === 0 ? (
+                                            <div className="px-5 py-14 text-center">
+                                                <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#e9f0e5] text-[#285637]">
+                                                    <CreditCard size={25} />
+                                                </span>
+
+                                                <p className="mt-4 font-semibold text-[#173d25]">
+                                                    No Transactions Found
+                                                </p>
+
+                                                <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#92998c]">
+                                                    There are no transaction
+                                                    records available for this
+                                                    payment status.
+                                                </p>
+                                            </div>
+                                        ) : (
+                                            <div className="overflow-x-auto">
+                                                <table className="w-full min-w-225 text-left text-sm">
+                                                    <thead className="bg-[#f3f3e7] text-[#536454]">
+                                                        <tr>
+                                                            <th className="px-5 py-4 font-semibold">
+                                                                Transaction ID
+                                                            </th>
+                                                            <th className="px-5 py-4 font-semibold">
+                                                                Order Number
+                                                            </th>
+                                                            <th className="px-5 py-4 font-semibold">
+                                                                Customer
+                                                            </th>
+                                                            <th className="px-5 py-4 font-semibold">
+                                                                Amount
+                                                            </th>
+                                                            <th className="px-5 py-4 font-semibold">
+                                                                Payment Status
+                                                            </th>
+                                                            <th className="px-5 py-4 font-semibold">
+                                                                Date
+                                                            </th>
+                                                        </tr>
+                                                    </thead>
+
+                                                    <tbody className="divide-y divide-[#eeeeDF]">
+                                                        {transactions.map(
+                                                            (transaction) => (
+                                                                <tr
+                                                                    key={
+                                                                        transaction.id
+                                                                    }
+                                                                    className="transition-colors hover:bg-[#faf9e9]"
+                                                                >
+                                                                    <td className="px-5 py-4">
+                                                                        <span
+                                                                            className="block max-w-45 truncate font-medium text-[#173d25]"
+                                                                            title={
+                                                                                transaction.transactionId
+                                                                            }
+                                                                        >
+                                                                            {transaction.transactionId ||
+                                                                                "N/A"}
+                                                                        </span>
+                                                                    </td>
+
+                                                                    <td className="px-5 py-4 font-semibold text-[#285637]">
+                                                                        {transaction.orderNumber ||
+                                                                            "N/A"}
+                                                                    </td>
+
+                                                                    <td className="px-5 py-4">
+                                                                        <p className="font-semibold text-[#173d25]">
+                                                                            {
+                                                                                transaction.customerName
+                                                                            }
+                                                                        </p>
+
+                                                                        <p className="mt-1 text-xs text-[#92998c]">
+                                                                            {
+                                                                                transaction.customerEmail
+                                                                            }
+                                                                        </p>
+                                                                    </td>
+
+                                                                    <td className="px-5 py-4 font-bold text-[#173d25]">
+                                                                        {transaction.currency?.toLowerCase() ===
+                                                                        "bdt"
+                                                                            ? "৳"
+                                                                            : `${transaction.currency?.toUpperCase() || ""} `}
+                                                                        {Number(
+                                                                            transaction.amount,
+                                                                        ).toLocaleString()}
+                                                                    </td>
+
+                                                                    <td className="px-5 py-4">
+                                                                        <span
+                                                                            className={`inline-flex rounded-full px-3 py-1.5 text-xs font-semibold ${getPaymentStatusStyle(
+                                                                                transaction.paymentStatus,
+                                                                            )}`}
+                                                                        >
+                                                                            {
+                                                                                transaction.paymentStatus
+                                                                            }
+                                                                        </span>
+                                                                    </td>
+
+                                                                    <td className="whitespace-nowrap px-5 py-4 text-[#737b70]">
+                                                                        {transaction.createdAt
+                                                                            ? new Date(
+                                                                                  transaction.createdAt,
+                                                                              ).toLocaleDateString(
+                                                                                  "en-GB",
+                                                                              )
+                                                                            : "N/A"}
+                                                                    </td>
+                                                                </tr>
+                                                            ),
+                                                        )}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        )}
+                                    </div>
+                                </motion.section>
                             </>
                         ) : null}
                     </section>
@@ -1171,7 +1513,6 @@ export default function DashboardPage() {
                                         Manage Orders
                                         <ArrowUpRight size={17} />
                                     </button>
-                                    
                                 </div>
 
                                 {/* Manager Overview */}
