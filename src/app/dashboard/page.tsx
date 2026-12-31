@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -105,6 +106,7 @@ interface Transaction {
     paymentStatus: "PAID" | "PENDING" | "FAILED" | "EXPIRED";
     paymentMethod: string;
     createdAt: string | null;
+    paidAt: string | null;
 }
 
 const fadeUp = {
@@ -1342,7 +1344,7 @@ export default function DashboardPage() {
                                                                 Payment Status
                                                             </th>
                                                             <th className="px-5 py-4 font-semibold">
-                                                                Date
+                                                                Payment Date & Time
                                                             </th>
                                                         </tr>
                                                     </thead>
@@ -1410,13 +1412,25 @@ export default function DashboardPage() {
                                                                     </td>
 
                                                                     <td className="whitespace-nowrap px-5 py-4 text-[#737b70]">
-                                                                        {transaction.createdAt
-                                                                            ? new Date(
-                                                                                  transaction.createdAt,
-                                                                              ).toLocaleDateString(
-                                                                                  "en-GB",
-                                                                              )
-                                                                            : "N/A"}
+                                                                        {transaction.paymentStatus ===
+                                                                        "PAID"
+                                                                            ? transaction.paidAt
+                                                                                ? new Date(
+                                                                                      transaction.paidAt,
+                                                                                  ).toLocaleString(
+                                                                                      "en-GB",
+                                                                                      {
+                                                                                          day: "2-digit",
+                                                                                          month: "2-digit",
+                                                                                          year: "numeric",
+                                                                                          hour: "2-digit",
+                                                                                          minute: "2-digit",
+                                                                                          second: "2-digit",
+                                                                                          hour12: true,
+                                                                                      },
+                                                                                  )
+                                                                                : "Payment time unavailable"
+                                                                            : "—"}
                                                                     </td>
                                                                 </tr>
                                                             ),
