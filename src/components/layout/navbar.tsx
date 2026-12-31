@@ -42,7 +42,7 @@ export default function Navbar() {
     const { totalItems } = useCart();
 
     const user = session?.user;
-
+    console.log("User session data:", user); // Debugging line to check user session data
     // Guests and Customers can use the cart.
     const isCustomer = !user || user.accountRole === "USER";
 
