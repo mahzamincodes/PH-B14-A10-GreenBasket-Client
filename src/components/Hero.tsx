@@ -188,7 +188,7 @@ export default function Hero() {
                                 </Link>
 
                                 <Link
-                                    href="/categories"
+                                    href="/#featured-products"
                                     className={`${buttonBase} bg-[#ffc20e] text-[#172515] shadow-lg shadow-yellow-900/10 hover:bg-[#f3b500]`}
                                 >
                                     Explore Products
