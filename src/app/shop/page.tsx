@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useCart, type CartProduct } from "@/providers/CartProvider";
+import { useSession } from "@/lib/auth-client";
 
 interface Product extends CartProduct {
     isActive: boolean;
@@ -60,6 +61,9 @@ function ShopContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { addToCart } = useCart();
+    const { data: session } = useSession();
+
+    const isCustomer = session?.user.accountRole === "USER";
 
     const lastSearchParamsRef = useRef(searchParams.toString());
     const skipUrlUpdateRef = useRef(false);
@@ -811,20 +815,22 @@ function ShopContent() {
                                                     </Link>
                                                 </div>
 
-                                                <button
-                                                    type="button"
-                                                    disabled={product.stock <= 0}
-                                                    onClick={(event) => {
-                                                        event.stopPropagation();
-                                                        handleAddToCart(product);
-                                                    }}
-                                                    className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#087B2B] text-sm font-semibold text-white transition hover:bg-[#065F22] disabled:cursor-not-allowed disabled:bg-[#92998c]"
-                                                >
-                                                    <ShoppingCart size={17} />
-                                                    {product.stock > 0
-                                                        ? "Add to Cart"
-                                                        : "Out of Stock"}
-                                                </button>
+                                                {isCustomer && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={product.stock <= 0}
+                                                        onClick={(event) => {
+                                                            event.stopPropagation();
+                                                            handleAddToCart(product);
+                                                        }}
+                                                        className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#087B2B] text-sm font-semibold text-white transition hover:bg-[#065F22] disabled:cursor-not-allowed disabled:bg-[#92998c]"
+                                                    >
+                                                        <ShoppingCart size={17} />
+                                                        {product.stock > 0
+                                                            ? "Add to Cart"
+                                                            : "Out of Stock"}
+                                                    </button>
+                                                )}
                                             </div>
                                         </motion.article>
                                     );

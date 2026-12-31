@@ -1,11 +1,16 @@
-
 "use client";
 
-import { useEffect, useState, type MouseEvent, type KeyboardEvent } from "react";
+import {
+    useEffect,
+    useState,
+    type MouseEvent,
+    type KeyboardEvent,
+} from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion, useReducedMotion } from "motion/react";
 import { ShoppingCart, RefreshCw, Leaf } from "lucide-react";
+import { useSession } from "@/lib/auth-client";
 import { useCart, type CartProduct } from "@/providers/CartProvider";
 
 interface Product extends CartProduct {
@@ -21,6 +26,9 @@ interface ProductsResponse {
 
 export default function FeaturedProducts() {
     const router = useRouter();
+
+    const { data: session } = useSession();
+    const isCustomer = session?.user.accountRole === "USER";
 
     const [products, setProducts] = useState<Product[]>([]);
     const [loading, setLoading] = useState(true);
@@ -46,7 +54,7 @@ export default function FeaturedProducts() {
 
                 const response = await fetch(
                     `${apiUrl}/api/products/featured`,
-                    { signal: controller.signal }
+                    { signal: controller.signal },
                 );
 
                 if (!response.ok) {
@@ -68,7 +76,7 @@ export default function FeaturedProducts() {
                 setError(
                     err instanceof Error
                         ? err.message
-                        : "Something went wrong. Please try again."
+                        : "Something went wrong. Please try again.",
                 );
             } finally {
                 if (!controller.signal.aborted) {
@@ -85,7 +93,7 @@ export default function FeaturedProducts() {
     // Navigate to product details when clicking the card
     const handleCardClick = (
         event: MouseEvent<HTMLElement>,
-        productId: string
+        productId: string,
     ) => {
         const target = event.target as HTMLElement;
 
@@ -99,7 +107,7 @@ export default function FeaturedProducts() {
     // Keyboard accessibility for product cards
     const handleCardKeyDown = (
         event: KeyboardEvent<HTMLElement>,
-        productId: string
+        productId: string,
     ) => {
         if (event.target !== event.currentTarget) return;
 
@@ -110,6 +118,8 @@ export default function FeaturedProducts() {
     };
 
     const handleAddToCart = (product: Product) => {
+        if (!isCustomer) return;
+
         const added = addToCart(product);
 
         if (added) {
@@ -155,8 +165,8 @@ export default function FeaturedProducts() {
 
                     <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-[#626b5e] sm:text-base">
                         Discover fresh, quality groceries selected for your
-                        everyday needs. Good food, great prices, delivered
-                        with care.
+                        everyday needs. Good food, great prices, delivered with
+                        care.
                     </p>
                 </motion.div>
 
@@ -184,9 +194,7 @@ export default function FeaturedProducts() {
                             Unable to load products
                         </p>
 
-                        <p className="mt-2 text-sm text-gray-500">
-                            {error}
-                        </p>
+                        <p className="mt-2 text-sm text-gray-500">{error}</p>
 
                         <button
                             onClick={() => {
@@ -228,10 +236,14 @@ export default function FeaturedProducts() {
                             return (
                                 <motion.article
                                     key={product._id}
-                                    initial={shouldReduceMotion ? false : {
-                                        opacity: 0,
-                                        y: 25,
-                                    }}
+                                    initial={
+                                        shouldReduceMotion
+                                            ? false
+                                            : {
+                                                  opacity: 0,
+                                                  y: 25,
+                                              }
+                                    }
                                     whileInView={{
                                         opacity: 1,
                                         y: 0,
@@ -242,7 +254,9 @@ export default function FeaturedProducts() {
                                     }}
                                     transition={{
                                         duration: 0.45,
-                                        delay: shouldReduceMotion ? 0 : index * 0.06,
+                                        delay: shouldReduceMotion
+                                            ? 0
+                                            : index * 0.06,
                                     }}
                                     whileHover={
                                         shouldReduceMotion
@@ -321,28 +335,30 @@ export default function FeaturedProducts() {
                                             )}
                                         </div>
 
-                                        {/* Add to Cart */}
-                                        <button
-                                            onClick={(event) => {
-                                                event.stopPropagation();
-                                                handleAddToCart(product);
-                                            }}
-                                            disabled={isOutOfStock}
-                                            className={`mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition-all duration-300 sm:text-sm ${
-                                                isOutOfStock
-                                                    ? "cursor-not-allowed bg-gray-200 text-gray-500"
+                                        {/* Add to Cart - Customer Only */}
+                                        {isCustomer && (
+                                            <button
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    handleAddToCart(product);
+                                                }}
+                                                disabled={isOutOfStock}
+                                                className={`mt-4 flex min-h-10 w-full items-center justify-center gap-2 rounded-full px-3 py-2 text-xs font-semibold transition-all duration-300 sm:text-sm ${
+                                                    isOutOfStock
+                                                        ? "cursor-not-allowed bg-gray-200 text-gray-500"
+                                                        : isAdded
+                                                          ? "bg-[#e8f2cf] text-[#087d2c]"
+                                                          : "bg-[#087d2c] text-white hover:bg-[#123c25]"
+                                                }`}
+                                            >
+                                                <ShoppingCart size={16} />
+                                                {isOutOfStock
+                                                    ? "Unavailable"
                                                     : isAdded
-                                                      ? "bg-[#e8f2cf] text-[#087d2c]"
-                                                      : "bg-[#087d2c] text-white hover:bg-[#123c25]"
-                                            }`}
-                                        >
-                                            <ShoppingCart size={16} />
-                                            {isOutOfStock
-                                                ? "Unavailable"
-                                                : isAdded
-                                                  ? "Added to Cart"
-                                                  : "Add to Cart"}
-                                        </button>
+                                                      ? "Added to Cart"
+                                                      : "Add to Cart"}
+                                            </button>
+                                        )}
                                     </div>
                                 </motion.article>
                             );

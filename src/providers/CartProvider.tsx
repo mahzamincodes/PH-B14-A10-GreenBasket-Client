@@ -9,6 +9,7 @@ import {
     useSyncExternalStore,
     type ReactNode,
 } from "react";
+import { useSession } from "@/lib/auth-client";
 
 export interface CartProduct {
     _id: string;
@@ -123,39 +124,51 @@ function updateCart(updater: (items: CartItem[]) => CartItem[]) {
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
+    const { data: session } = useSession();
+
     const cartItems = useSyncExternalStore(
         subscribe,
         getSnapshot,
         getServerSnapshot
     );
 
-    const addToCart = useCallback((product: CartProduct): boolean => {
-        if (product.stock <= 0) return false;
+    const addToCart = useCallback(
+        (product: CartProduct): boolean => {
+            // Only authenticated customers can add products to cart.
+            if (session?.user.accountRole !== "USER") return false;
 
-        initializeCart();
+            if (product.stock <= 0) return false;
 
-        const existingItem = cartSnapshot.find(
-            (item) => item._id === product._id
-        );
+            initializeCart();
 
-        if (existingItem && existingItem.quantity >= product.stock) {
-            return false;
-        }
+            const existingItem = cartSnapshot.find(
+                (item) => item._id === product._id
+            );
 
-        updateCart((previousItems) => {
-            if (existingItem) {
-                return previousItems.map((item) =>
-                    item._id === product._id
-                        ? { ...item, ...product, quantity: item.quantity + 1 }
-                        : item
-                );
+            if (existingItem && existingItem.quantity >= product.stock) {
+                return false;
             }
 
-            return [...previousItems, { ...product, quantity: 1 }];
-        });
+            updateCart((previousItems) => {
+                if (existingItem) {
+                    return previousItems.map((item) =>
+                        item._id === product._id
+                            ? {
+                                  ...item,
+                                  ...product,
+                                  quantity: item.quantity + 1,
+                              }
+                            : item
+                    );
+                }
 
-        return true;
-    }, []);
+                return [...previousItems, { ...product, quantity: 1 }];
+            });
+
+            return true;
+        },
+        [session]
+    );
 
     const increaseQuantity = useCallback((productId: string) => {
         updateCart((previousItems) =>
