@@ -29,7 +29,14 @@ import {
 interface Order {
     _id: string;
     orderNumber: string;
-    status: "PENDING" | "PROCESSING" | "DELIVERED" | "CANCELLED";
+    status:
+        | "PENDING"
+        | "CONFIRMED"
+        | "CANCELLED"
+        | "READY_FOR_DELIVERY"
+        | "OUT_FOR_DELIVERY"
+        | "DELIVERED"
+        | "PROCESSING";
     totalAmount: number;
     createdAt: string;
 }
@@ -651,6 +658,12 @@ export default function DashboardPage() {
                 return "bg-rose-50 text-rose-700";
             case "PROCESSING":
                 return "bg-blue-50 text-blue-700";
+            case "CONFIRMED":
+                return "bg-blue-50 text-blue-700";
+            case "READY_FOR_DELIVERY":
+                return "bg-purple-50 text-purple-700";
+            case "OUT_FOR_DELIVERY":
+                return "bg-indigo-50 text-indigo-700";
             default:
                 return "bg-amber-50 text-amber-700";
         }

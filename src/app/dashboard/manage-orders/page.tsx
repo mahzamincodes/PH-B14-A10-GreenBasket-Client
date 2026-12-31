@@ -21,10 +21,18 @@ import {
     CreditCard,
     AlertCircle,
     ChevronDown,
+    XCircle,
 } from "lucide-react";
 import Image from "next/image";
 
-type OrderStatus = "PENDING" | "PROCESSING" | "DELIVERED" | "CANCELLED";
+type OrderStatus =
+    | "PENDING"
+    | "CONFIRMED"
+    | "CANCELLED"
+    | "READY_FOR_DELIVERY"
+    | "OUT_FOR_DELIVERY"
+    | "DELIVERED"
+    | "PROCESSING"; // legacy status, kept for backward compatibility
 
 type PaymentStatus = "PENDING" | "PAID" | "FAILED" | "EXPIRED";
 
@@ -85,11 +93,24 @@ const formatDate = (date: string) =>
         minute: "2-digit",
     });
 
+const statusLabels: Record<OrderStatus, string> = {
+    PENDING: "Pending",
+    CONFIRMED: "Confirmed",
+    CANCELLED: "Cancelled",
+    READY_FOR_DELIVERY: "Ready for Delivery",
+    OUT_FOR_DELIVERY: "Out for Delivery",
+    DELIVERED: "Delivered",
+    PROCESSING: "Processing",
+};
+
 const statusStyles: Record<OrderStatus, string> = {
     PENDING: "bg-yellow-100 text-yellow-800",
-    PROCESSING: "bg-blue-100 text-blue-800",
-    DELIVERED: "bg-green-100 text-green-800",
+    CONFIRMED: "bg-blue-100 text-blue-800",
     CANCELLED: "bg-red-100 text-red-800",
+    READY_FOR_DELIVERY: "bg-purple-100 text-purple-800",
+    OUT_FOR_DELIVERY: "bg-indigo-100 text-indigo-800",
+    DELIVERED: "bg-green-100 text-green-800",
+    PROCESSING: "bg-amber-100 text-amber-800",
 };
 
 const paymentStyles: Record<PaymentStatus, string> = {
@@ -98,6 +119,16 @@ const paymentStyles: Record<PaymentStatus, string> = {
     FAILED: "bg-red-100 text-red-800",
     EXPIRED: "bg-gray-100 text-gray-700",
 };
+
+const statusOptions: OrderStatus[] = [
+    "PENDING",
+    "CONFIRMED",
+    "READY_FOR_DELIVERY",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+    "CANCELLED",
+    "PROCESSING",
+];
 
 const fadeUp = {
     initial: { opacity: 0, y: 20 },
@@ -221,9 +252,18 @@ export default function ManageOrdersPage() {
             total: orders.length,
             pending: orders.filter((order) => order.status === "PENDING")
                 .length,
-            processing: orders.filter((order) => order.status === "PROCESSING")
-                .length,
+            confirmed: orders.filter(
+                (order) => order.status === "CONFIRMED"
+            ).length,
+            readyForDelivery: orders.filter(
+                (order) => order.status === "READY_FOR_DELIVERY"
+            ).length,
+            outForDelivery: orders.filter(
+                (order) => order.status === "OUT_FOR_DELIVERY"
+            ).length,
             delivered: orders.filter((order) => order.status === "DELIVERED")
+                .length,
+            cancelled: orders.filter((order) => order.status === "CANCELLED")
                 .length,
         }),
         [orders],
@@ -231,16 +271,21 @@ export default function ManageOrdersPage() {
 
     const updateOrderStatus = async (
         order: ManagerOrder,
-        nextStatus: "PROCESSING" | "DELIVERED",
+        nextStatus: OrderStatus
     ) => {
         if (!order.canUpdateStatus) return;
 
-        const confirmation =
-            nextStatus === "PROCESSING"
-                ? "Do you want to start processing this order?"
-                : "Have you completed this order?";
+        const confirmationMessages: Record<OrderStatus, string> = {
+            PENDING: "Do you want to set this order to pending?",
+            CONFIRMED: "Do you want to confirm this order?",
+            CANCELLED: "Are you sure you want to cancel this order?",
+            READY_FOR_DELIVERY: "Mark this order as ready for delivery?",
+            OUT_FOR_DELIVERY: "Mark this order as out for delivery?",
+            DELIVERED: "Have you delivered this order?",
+            PROCESSING: "Do you want to start processing this order?",
+        };
 
-        if (!window.confirm(confirmation)) return;
+        if (!window.confirm(confirmationMessages[nextStatus])) return;
 
         try {
             setUpdatingOrder(order._id);
@@ -276,6 +321,90 @@ export default function ManageOrdersPage() {
         }
     };
 
+    const getActionButtons = (order: ManagerOrder) => {
+        if (!order.canUpdateStatus) return [];
+
+        const config: Array<{
+            nextStatus: OrderStatus;
+            label: string;
+            icon: React.ElementType;
+            color: string;
+        }> = [];
+
+        switch (order.status) {
+            case "PENDING":
+                config.push(
+                    {
+                        nextStatus: "CONFIRMED",
+                        label: "Confirm Order",
+                        icon: CheckCircle2,
+                        color:
+                            "bg-[#087B2B] text-white hover:bg-[#0B4A20]",
+                    },
+                    {
+                        nextStatus: "CANCELLED",
+                        label: "Cancel Order",
+                        icon: XCircle,
+                        color:
+                            "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100",
+                    }
+                );
+                break;
+
+            case "CONFIRMED":
+                config.push(
+                    {
+                        nextStatus: "READY_FOR_DELIVERY",
+                        label: "Ready for Delivery",
+                        icon: Package,
+                        color: "bg-blue-600 text-white hover:bg-blue-700",
+                    },
+                    {
+                        nextStatus: "CANCELLED",
+                        label: "Cancel Order",
+                        icon: XCircle,
+                        color:
+                            "border border-red-200 bg-red-50 text-red-700 hover:bg-red-100",
+                    }
+                );
+                break;
+
+            case "READY_FOR_DELIVERY":
+                config.push({
+                    nextStatus: "OUT_FOR_DELIVERY",
+                    label: "Out for Delivery",
+                    icon: Truck,
+                    color: "bg-indigo-600 text-white hover:bg-indigo-700",
+                });
+                break;
+
+            case "OUT_FOR_DELIVERY":
+                config.push({
+                    nextStatus: "DELIVERED",
+                    label: "Mark as Delivered",
+                    icon: CheckCircle2,
+                    color: "bg-[#087B2B] text-white hover:bg-[#0B4A20]",
+                });
+                break;
+
+            case "PROCESSING":
+                // Legacy status: allow moving straight to ready for delivery
+                config.push({
+                    nextStatus: "READY_FOR_DELIVERY",
+                    label: "Ready for Delivery",
+                    icon: Package,
+                    color: "bg-blue-600 text-white hover:bg-blue-700",
+                });
+                break;
+
+            default:
+                // Terminal statuses (DELIVERED, CANCELLED) have no actions
+                break;
+        }
+
+        return config;
+    };
+
     if (isPending || loading) {
         return (
             <div className="flex min-h-100 items-center justify-center bg-[#FAF9E9]">
@@ -309,11 +438,25 @@ export default function ManageOrdersPage() {
             bg: "bg-yellow-100",
         },
         {
-            label: "Processing",
-            value: summary.processing,
-            icon: Truck,
+            label: "Confirmed",
+            value: summary.confirmed,
+            icon: CheckCircle2,
             color: "text-blue-700",
             bg: "bg-blue-100",
+        },
+        {
+            label: "Ready for Delivery",
+            value: summary.readyForDelivery,
+            icon: Package,
+            color: "text-purple-700",
+            bg: "bg-purple-100",
+        },
+        {
+            label: "Out for Delivery",
+            value: summary.outForDelivery,
+            icon: Truck,
+            color: "text-indigo-700",
+            bg: "bg-indigo-100",
         },
         {
             label: "Delivered",
@@ -321,6 +464,13 @@ export default function ManageOrdersPage() {
             icon: CheckCircle2,
             color: "text-green-700",
             bg: "bg-green-100",
+        },
+        {
+            label: "Cancelled",
+            value: summary.cancelled,
+            icon: XCircle,
+            color: "text-red-700",
+            bg: "bg-red-100",
         },
     ];
 
@@ -417,7 +567,7 @@ export default function ManageOrdersPage() {
                 )}
 
                 {/* Summary Cards */}
-                <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
                     {summaryCards.map((item, index) => {
                         const Icon = item.icon;
 
@@ -513,12 +663,11 @@ export default function ManageOrdersPage() {
                                     className="w-full appearance-none rounded-xl border border-gray-200 bg-white px-4 py-3 pr-10 text-sm font-medium text-gray-700 outline-none transition-all duration-300 focus:border-[#087B2B] focus:ring-4 focus:ring-[#087B2B]/10"
                                 >
                                     <option value="ALL">All Status</option>
-                                    <option value="PENDING">Pending</option>
-                                    <option value="PROCESSING">
-                                        Processing
-                                    </option>
-                                    <option value="DELIVERED">Delivered</option>
-                                    <option value="CANCELLED">Cancelled</option>
+                                    {statusOptions.map((status) => (
+                                        <option key={status} value={status}>
+                                            {statusLabels[status]}
+                                        </option>
+                                    ))}
                                 </select>
 
                                 <ChevronDown
@@ -587,13 +736,13 @@ export default function ManageOrdersPage() {
                                             <span
                                                 className={`rounded-full px-3 py-1 text-xs font-bold ${statusStyles[order.status]}`}
                                             >
-                                                Store: {order.status}
+                                                Store: {statusLabels[order.status]}
                                             </span>
 
                                             <span
                                                 className={`rounded-full px-3 py-1 text-xs font-bold ${statusStyles[order.overallStatus]}`}
                                             >
-                                                Overall: {order.overallStatus}
+                                                Overall: {statusLabels[order.overallStatus]}
                                             </span>
 
                                             <span
@@ -752,63 +901,40 @@ export default function ManageOrdersPage() {
 
                                     {/* Status Actions */}
                                     <div className="flex flex-wrap items-center gap-2">
-                                        {order.status === "PENDING" &&
-                                            order.canUpdateStatus && (
-                                                <motion.button
-                                                    whileHover={{
-                                                        y: -2,
-                                                        scale: 1.02,
-                                                    }}
-                                                    whileTap={{ scale: 0.97 }}
-                                                    onClick={() =>
-                                                        void updateOrderStatus(
-                                                            order,
-                                                            "PROCESSING",
-                                                        )
-                                                    }
-                                                    disabled={
-                                                        updatingOrder ===
+                                        {getActionButtons(order).map(
+                                            (action) => {
+                                                const Icon = action.icon;
+
+                                                return (
+                                                    <motion.button
+                                                        key={action.nextStatus}
+                                                        whileHover={{
+                                                            y: -2,
+                                                            scale: 1.02,
+                                                        }}
+                                                        whileTap={{ scale: 0.97 }}
+                                                        onClick={() =>
+                                                            void updateOrderStatus(
+                                                                order,
+                                                                action.nextStatus,
+                                                            )
+                                                        }
+                                                        disabled={
+                                                            updatingOrder ===
+                                                            order._id
+                                                        }
+                                                        className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition-all duration-300 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50 ${action.color}`}
+                                                    >
+                                                        <Icon size={15} />
+
+                                                        {updatingOrder ===
                                                         order._id
-                                                    }
-                                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-bold text-white transition-all duration-300 hover:bg-blue-700 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
-                                                >
-                                                    <Truck size={15} />
-
-                                                    {updatingOrder ===
-                                                    order._id
-                                                        ? "Updating..."
-                                                        : "Start Processing"}
-                                                </motion.button>
-                                            )}
-
-                                        {order.status === "PROCESSING" &&
-                                            order.canUpdateStatus && (
-                                                <motion.button
-                                                    whileHover={{
-                                                        y: -2,
-                                                        scale: 1.02,
-                                                    }}
-                                                    whileTap={{ scale: 0.97 }}
-                                                    onClick={() =>
-                                                        void updateOrderStatus(
-                                                            order,
-                                                            "DELIVERED",
-                                                        )
-                                                    }
-                                                    disabled={
-                                                        updatingOrder ===
-                                                        order._id
-                                                    }
-                                                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#087B2B] px-4 py-2.5 text-xs font-bold text-white transition-all duration-300 hover:bg-[#0B4A20] hover:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
-                                                >
-                                                    <CheckCircle2 size={15} />
-
-                                                    {updatingOrder ===
-                                                    order._id
-                                                        ? "Updating..."
-                                                        : "Mark as Delivered"}
-                                                </motion.button>
-                                            )}
+                                                            ? "Updating..."
+                                                            : action.label}
+                                                    </motion.button>
+                                                );
+                                            }
+                                        )}
 
                                         {order.paymentStatus !== "PAID" &&
                                             order.status !== "CANCELLED" &&

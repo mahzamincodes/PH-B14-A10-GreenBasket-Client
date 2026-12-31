@@ -33,7 +33,14 @@ interface Order {
     _id: string;
     orderNumber: string;
     items: OrderItem[];
-    status: "PENDING" | "PROCESSING" | "DELIVERED" | "CANCELLED";
+    status:
+        | "PENDING"
+        | "CONFIRMED"
+        | "CANCELLED"
+        | "READY_FOR_DELIVERY"
+        | "OUT_FOR_DELIVERY"
+        | "DELIVERED"
+        | "PROCESSING";
     paymentStatus: "PENDING" | "PAID" | "FAILED" | "EXPIRED";
     totalAmount: number;
     createdAt: string;
@@ -180,6 +187,15 @@ export default function MyOrdersPage() {
 
             case "PROCESSING":
                 return "bg-blue-100 text-blue-800";
+
+            case "CONFIRMED":
+                return "bg-blue-100 text-blue-800";
+
+            case "READY_FOR_DELIVERY":
+                return "bg-purple-100 text-purple-800";
+
+            case "OUT_FOR_DELIVERY":
+                return "bg-indigo-100 text-indigo-800";
 
             case "CANCELLED":
             case "FAILED":

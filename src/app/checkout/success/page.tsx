@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import {
     CheckCircle2,
@@ -26,6 +27,7 @@ interface PaymentVerification {
 
 export default function CheckoutSuccessPage() {
     const { clearCart } = useCart();
+    const router = useRouter();
 
     const [sessionId, setSessionId] = useState("");
     const [order, setOrder] = useState<PaymentVerification | null>(null);
@@ -58,6 +60,13 @@ export default function CheckoutSuccessPage() {
 
             if (data.paymentStatus === "PAID") {
                 clearCart();
+            } else if (
+                data.paymentStatus === "FAILED" ||
+                data.paymentStatus === "EXPIRED"
+            ) {
+                // Stripe has no fail_url; route via the verified session result
+                router.push(`/checkout/fail?session_id=${encodeURIComponent(id)}`);
+                return;
             }
         } catch (err) {
             setError(
@@ -68,7 +77,7 @@ export default function CheckoutSuccessPage() {
         } finally {
             setLoading(false);
         }
-    }, [clearCart]);
+    }, [clearCart, router]);
 
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
@@ -213,106 +222,7 @@ export default function CheckoutSuccessPage() {
                                 </Link>
                             </div>
                         </>
-                    ) : order?.paymentStatus === "FAILED" ||
-                      order?.paymentStatus === "EXPIRED" ? (
-                        <>
-                            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-red-50">
-                                <XCircle className="h-12 w-12 text-red-500" />
-                            </div>
-
-                            <p className="mb-2 font-semibold uppercase tracking-widest text-red-500">
-                                {order.paymentStatus === "FAILED"
-                                    ? "Payment Failed"
-                                    : "Payment Expired"}
-                            </p>
-
-                            <h1 className="font-serif text-3xl font-bold text-[#0B4A20] sm:text-4xl">
-                                {order.paymentStatus === "FAILED"
-                                    ? "Payment Not Successful"
-                                    : "Checkout Session Expired"}
-                            </h1>
-
-                            <p className="mt-4 text-gray-600">
-                                {order.paymentStatus === "FAILED"
-                                    ? "Your payment could not be completed. No successful payment has been recorded for this order."
-                                    : "Your checkout session has expired before payment confirmation."}
-                            </p>
-
-                            <div className="mt-8 rounded-2xl bg-[#FAF9E9] p-6 text-left">
-                                <div className="flex items-center justify-between border-b border-[#e1e8d6] pb-4">
-                                    <span className="text-gray-600">
-                                        Order Number
-                                    </span>
-
-                                    <span className="font-bold text-[#0B4A20]">
-                                        {order.orderNumber}
-                                    </span>
-                                </div>
-
-                                <div className="flex items-center justify-between pt-4">
-                                    <span className="text-gray-600">
-                                        Payment Status
-                                    </span>
-
-                                    <span className="font-bold text-red-500">
-                                        {order.paymentStatus}
-                                    </span>
-                                </div>
-
-                                <div className="flex items-center justify-between pt-4">
-                                    <span className="text-gray-600">
-                                        Order Status
-                                    </span>
-
-                                    <span className="font-bold text-[#0B4A20]">
-                                        {order.orderStatus}
-                                    </span>
-                                </div>
-
-                                <div className="flex items-center justify-between pt-4">
-                                    <span className="text-gray-600">
-                                        Total Amount
-                                    </span>
-
-                                    <span className="text-xl font-bold text-[#0B4A20]">
-                                        {formatPrice(order.totalAmount)}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div className="mt-7 rounded-2xl bg-[#FAF9E9] p-5">
-                                <div className="flex items-center justify-center gap-2 text-[#087B2B]">
-                                    <ShoppingCart size={20} />
-                                    <span className="font-semibold">
-                                        Your Cart Is Safe
-                                    </span>
-                                </div>
-
-                                <p className="mt-2 text-sm text-gray-600">
-                                    You can return to your cart and try
-                                    checkout again.
-                                </p>
-                            </div>
-
-                            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-                                <Link
-                                    href="/cart"
-                                    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#087B2B] px-7 py-3 font-semibold text-white transition hover:bg-[#0B4A20]"
-                                >
-                                    <ShoppingCart size={18} />
-                                    Return to Cart
-                                </Link>
-
-                                <Link
-                                    href="/shop"
-                                    className="inline-flex items-center justify-center gap-2 rounded-full border border-[#087B2B] px-7 py-3 font-semibold text-[#087B2B] transition hover:bg-[#e8f2cf]"
-                                >
-                                    <ShoppingBag size={18} />
-                                    Continue Shopping
-                                </Link>
-                            </div>
-                        </>
-                    ) : (
+                    ) : order?.paymentStatus === "PENDING" ? (
                         <>
                             <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-amber-50">
                                 <Clock3 className="h-11 w-11 text-amber-500" />
@@ -347,6 +257,39 @@ export default function CheckoutSuccessPage() {
                                     className="font-semibold text-[#087B2B] hover:underline"
                                 >
                                     Go to Dashboard
+                                </Link>
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-red-50">
+                                <XCircle className="h-12 w-12 text-red-500" />
+                            </div>
+
+                            <h1 className="font-serif text-3xl font-bold text-[#0B4A20]">
+                                Unable to Verify Payment
+                            </h1>
+
+                            <p className="mt-4 text-gray-600">
+                                We could not confirm your payment status.
+                                Please try again or contact support.
+                            </p>
+
+                            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+                                <Link
+                                    href="/cart"
+                                    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#087B2B] px-7 py-3 font-semibold text-white transition hover:bg-[#0B4A20]"
+                                >
+                                    <ShoppingCart size={18} />
+                                    Return to Cart
+                                </Link>
+
+                                <Link
+                                    href="/shop"
+                                    className="inline-flex items-center justify-center gap-2 rounded-full border border-[#087B2B] px-7 py-3 font-semibold text-[#087B2B] transition hover:bg-[#e8f2cf]"
+                                >
+                                    <ShoppingBag size={18} />
+                                    Continue Shopping
                                 </Link>
                             </div>
                         </>
